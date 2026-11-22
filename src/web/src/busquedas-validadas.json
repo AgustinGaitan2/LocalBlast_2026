@@ -40,5 +40,24 @@
       "base_datos": "datos/blastdb/base_inexistente",
       "base_datos_nombre": "Base inexistente (para mostrar el error)"
     }
+  },
+  "mi-prueba-ncbi": {
+    "titulo": "Spike de SARS-CoV-2 (RBD) contra SwissProt de NCBI",
+    "descripcion": "prueba remota con BLAST+ real: el dominio de unión al receptor de la spike (UniProt P0DTC2, residuos 319-541) contra SwissProt. Necesita conexión a internet y puede tardar unos minutos. Para probar otra secuencia, reemplazá el campo secuencia de esta entrada.",
+    "configuracion": {
+      "query_nombre": "spike_sars_cov_2_rbd.fasta",
+      "query_longitud": 223,
+      "query_unidad": "aa",
+      "secuencia": ">P0DTC2_319-541 Spike glycoprotein, receptor-binding domain (residues 319-541), SARS-CoV-2\nRVQPTESIVRFPNITNLCPFGEVFNATRFASVYAWNRKRISNCVADYSVLYNSASFSTFK\nCYGVSPTKLNDLCFTNVYADSFVIRGDEVRQIAPGQTGKIADYNYKLPDDFTGCVIAWNS\nNNLDSKVGGNYNYLYRLFRKSNLKPFERDISTEIYQAGSTPCNGVEGFNCYFPLQSYGFQ\nPTNGVGYQPYRVVVLSFELLHAPATVCGPKKSTNLVKNKCVNF\n",
+      "variante": "blastp",
+      "modo": "remoto",
+      "base_datos": "swissprot",
+      "base_datos_nombre": "SwissProt (NCBI)",
+      "parametros": {
+        "evalue": 0.001,
+        "matrix": "BLOSUM62",
+        "max_target_seqs": 20
+      }
+    }
   }
 }

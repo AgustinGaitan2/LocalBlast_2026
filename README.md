@@ -216,7 +216,7 @@ Imprime algo como `">mi_proteina Descripción\nMKTAYIAKQRQ...\n"`, comillas incl
 
 Se agrega una entrada en `src/web/src/busquedas-validadas.json`, junto a `"demostracion"` y `"base-inexistente"`. Hay que respetar las comas entre entradas. Según dónde se quiera buscar:
 
-**a) Contra una base de NCBI (modo remoto).** Necesita conexión a internet.
+**a) Contra una base de NCBI (modo remoto).** Necesita conexión a internet. Ya hay una entrada lista para probarlo, `mi-prueba-ncbi`, con el dominio de unión al receptor (RBD, residuos 319 a 541) de la spike de SARS-CoV-2 (UniProt P0DTC2) contra SwissProt. Se abre con `http://localhost:8000/?ejemplo=mi-prueba-ncbi`, con el Backend arrancado con `LOCALBLAST_BLAST=real`. Para probar otra secuencia contra NCBI, alcanza con reemplazar el campo `secuencia` de esa entrada (y `query_nombre` y `query_longitud`, que solo se muestran). Esta es la forma de la entrada:
 
 ```json
 "mi-prueba-ncbi": {

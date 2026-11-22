@@ -565,6 +565,18 @@ Este documento registra el uso crítico de asistentes de IA generativa durante e
   - **Historial existente.** Agregar columnas a la tabla `alineamiento` habría roto el historial que ya teníamos creado. Se agregó la actualización automática del esquema (`CP-66`).
 - **Pendiente de revisión del grupo:** completar qué aceptamos, qué modificamos y qué descartamos.
 
+## Entrada 30 — Ejemplo de búsqueda remota en NCBI
+
+- **Herramienta usada:** Claude.
+- **Tarea concreta:** agregar a `busquedas-validadas.json` una búsqueda de ejemplo, `mi-prueba-ncbi`, para probar la conexión remota con NCBI usando una parte de la spike de SARS-CoV-2.
+- **Qué generó:** la entrada con el dominio de unión al receptor (residuos 319 a 541) contra SwissProt en modo remoto, y la mención en la sección 3.5 del README.
+- **Cómo se verificó:**
+  - La secuencia no se escribió de memoria: se descargó de UniProt (P0DTC2) y el tramo se extrajo con un script.
+  - El script controló el largo (223 residuos) y aminoácidos conocidos en sus posiciones (R319, N331, N343, K417, E484, N501, F541).
+  - BLAST+ aceptó la secuencia y las opciones contra la base local.
+  - La búsqueda remota no se pudo probar desde el entorno de la IA, que no tiene acceso a NCBI. **Queda pendiente probarla en nuestra máquina.**
+- **Pendiente de revisión del grupo:** probar la búsqueda remota y completar qué aceptamos, qué modificamos y qué descartamos.
+
 ## Reflexión sobre el uso de IA
 
 La bitácora deja ver un patrón claro: la IA nos sirvió como acelerador de redacción y como espejo para nuestras propias inconsistencias, pero nunca como fuente de verdad sobre el dominio. Los errores que fuimos detectando como proponer descargar SwissProt automáticamente, sugerir un E-value por defecto que no distinguía por programa, plantear un fallback automático de bases locales a remotas cuando esas equivalencias no existen, arrastrar la persistencia en D2 al lugar equivocado, o dejar la salvedad rebuscada de "las capacidades de P2 se profundizan pero P2 como proceso no", no eran errores de forma sino de entendimiento del dominio. Solo las pudimos atrapar porque el grupo discutió el modelo antes de aceptar el texto, y porque cuando algo nos hacía ruido lo cuestionamos en vez de pasarlo por alto. También apareció, con mucha regularidad, un patrón operativo: cuando un cambio conceptual tocaba varios archivos, la IA lo aplicaba bien al cuerpo del documento y se olvidaba de las introducciones, resúmenes, tablas de trazabilidad o diagramas, hasta el punto de que ya lo esperábamos y lo chequeábamos antes de commitear. La lección que nos llevamos para los próximos TPs es que la IA acelera lo que ya entendemos, no reemplaza el entendimiento: es útil para escribir más rápido, para aplicar cambios transversales de forma consistente y para que un integrante le explique algo a otro por escrito con menos fricción, pero el trabajo real, discutir el modelo, decidir qué se profundiza, cerrar una definición de dominio, sigue siendo del grupo. Como grupo mantuvimos, en cada iteración, la última palabra sobre qué entraba al repo; y eso es lo que hizo que la IA fuera una herramienta y no un delegado.
