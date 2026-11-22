@@ -20,49 +20,45 @@ cd src/web && npm run test:cobertura              # Aplicación Web
 
 ### 2.1 Backend (pytest + pytest-cov)
 
-62 pruebas, todas pasan. Las dos de integración con BLAST+ real se ejecutaron porque BLAST+ y la base de demostración estaban disponibles; en una máquina sin ellos se omiten y pasan las otras 60.
+76 pruebas, todas pasan. Las tres de integración con BLAST+ real se ejecutaron porque BLAST+ y la base de demostración estaban disponibles; en una máquina sin ellos se omiten y pasan las otras 73.
 
 ```
 Name                                                        Stmts   Miss Branch BrPart  Cover   Missing
 -------------------------------------------------------------------------------------------------------
 src/backend/__init__.py                                         0      0      0      0   100%
 src/backend/acceso_datos/__init__.py                            0      0      0      0   100%
-src/backend/acceso_datos/conexion_bd.py                        24      0      2      0   100%
+src/backend/acceso_datos/conexion_bd.py                        32      0      6      0   100%
 src/backend/acceso_datos/repositorio_historial.py               3      0      0      0   100%
 src/backend/acceso_datos/repositorio_historial_memoria.py      14      0      0      0   100%
 src/backend/acceso_datos/repositorio_historial_sqlite.py       15      0      0      0   100%
 src/backend/adaptador_blast/__init__.py                         0      0      0      0   100%
-src/backend/adaptador_blast/adaptador_blast.py                 13      0      0      0   100%
-src/backend/adaptador_blast/adaptador_blast_cli.py             72      0     16      0   100%
+src/backend/adaptador_blast/adaptador_blast.py                 18      0      0      0   100%
+src/backend/adaptador_blast/adaptador_blast_cli.py             78      0     18      0   100%
 src/backend/adaptador_blast/blast_simulado.py                  19      0      4      0   100%
 src/backend/controladores/__init__.py                           0      0      0      0   100%
 src/backend/controladores/rutas.py                             26      0      2      0   100%
 src/backend/ejecucion/__init__.py                               0      0      0      0   100%
-src/backend/ejecucion/alineamiento.py                          21      0      4      0   100%
+src/backend/ejecucion/alineamiento.py                          50      0      6      0   100%
 src/backend/ejecucion/busqueda.py                              31      0      2      0   100%
 src/backend/ejecucion/controlador_ejecucion.py                 19      1      0      0    95%   21
 -------------------------------------------------------------------------------------------------------
-TOTAL                                                         257      1     30      0    99%
+TOTAL                                                         305      1     38      0    99%
 ```
 
-### 2.2 Aplicación Web (Vitest + cobertura v8)
+### 2.2 Aplicación Web (Vitest 5 + cobertura v8)
 
 18 pruebas, todas pasan.
 
 ```
--------------------|---------|----------|---------|---------|-------------------
-File               | % Stmts | % Branch | % Funcs | % Lines | Uncovered Line #s 
--------------------|---------|----------|---------|---------|-------------------
-All files          |     100 |      100 |     100 |     100 |                   
- cliente           |     100 |      100 |     100 |     100 |                   
-  ...nteBackend.js |     100 |      100 |     100 |     100 |                   
- controladores     |     100 |      100 |     100 |     100 |                   
-  ...orBusqueda.js |     100 |      100 |     100 |     100 |                   
- modelos           |     100 |      100 |     100 |     100 |                   
-  ...loBusqueda.js |     100 |      100 |     100 |     100 |                   
-  ...Observable.js |     100 |      100 |     100 |     100 |                   
-  ...Resultados.js |     100 |      100 |     100 |     100 |                   
--------------------|---------|----------|---------|---------|-------------------
+% Coverage report from v8
+No files with missing coverage.
+5 files fully covered.
+=============================== Coverage summary ===============================
+Statements   : 100% ( 63/63 )
+Branches     : 100% ( 9/9 )
+Functions    : 100% ( 22/22 )
+Lines        : 100% ( 57/57 )
+================================================================================
 ```
 
 ## 3. Análisis
@@ -85,12 +81,14 @@ All files          |     100 |      100 |     100 |     100 |
 
 ### 3.3 Pruebas que pasaban pero verificaban poco
 
-Una cobertura del 100 % solo dice que el código se ejecutó, no que se haya verificado. Para comprobar que las pruebas verifican comportamiento real, se introdujeron a propósito seis errores en las reglas de la HU (*mutantes*) y se corrió la suite con cada uno:
+Una cobertura del 100 % solo dice que el código se ejecutó, no que se haya verificado. Para comprobar que las pruebas verifican comportamiento real, se introdujeron a propósito ocho errores en las reglas de la HU (*mutantes*) y se corrió la suite con cada uno:
 
 | Error introducido | ¿Alguna prueba falla? |
 |---|---|
 | R1: % identidad dividido por la longitud de la query en vez de la del alineamiento | **No, en la primera versión.** Sí después de corregir `CP-04` |
 | R1: cobertura sin valor absoluto (tramos invertidos de `blastx`) | Sí (`CP-05`) |
+| R8: los huecos avanzan la coordenada del bloque | Sí (`CP-61`) |
+| R9: se ignora el marco de lectura al orientar las coordenadas | Sí (`CP-64`) |
 | R5: no se advierten los campos desconocidos | Sí (`CP-19`) |
 | CA-03: no se guarda la búsqueda en el historial | Sí (`CP-08`, `CP-09`) |
 | R4: se ignora el código de salida de BLAST+ | Sí (`CP-24`) |
@@ -101,5 +99,6 @@ Una cobertura del 100 % solo dice que el código se ejecutó, no que se haya ver
 ### 3.4 Conclusión
 
 - **Cobertura:** el Backend tiene 100 % de ramas y 99 % de líneas; la Aplicación Web, 100 % en las cuatro medidas. Lo único sin cubrir es el reloj real, a propósito.
+- **CA-04:** además de las pruebas unitarias, se compararon los bloques de cada hit con la salida de texto del propio BLAST+ en tres tipos de búsqueda (`blastp`, `blastn` contra la hebra inversa y `blastx` con marcos negativos). Esa comparación mostró que el XML informa ascendentes las coordenadas de una query en marco negativo, y por eso se agregó R9. La comparación con `blastp` quedó como prueba de integración (`CP-67`).
 - **Caminos:** cada camino independiente de las operaciones de la HU tiene su prueba (tabla 7.3 del diseño detallado).
-- **Verificación:** los seis errores introducidos en las reglas principales son detectados por al menos una prueba.
+- **Verificación:** los ocho errores introducidos en las reglas principales son detectados por al menos una prueba.

@@ -30,6 +30,11 @@ def crear_hit(**cambios) -> Hit:
         longitud_alineamiento=420,
         query_desde=1,
         query_hasta=420,
+        hit_desde=1,
+        hit_hasta=420,
+        query_alineada="MKTAYIAK",
+        linea_coincidencias="MKTAYI+K",
+        hit_alineado="MKTAYIVK",
     )
     hit.update(cambios)
     return hit
@@ -54,17 +59,17 @@ def armar_salida_xml(*hits: dict, campos_extra_hsp: str = "", campos_extra_hit: 
               <Hsp_evalue>{hit.get("evalue", 1e-20)}</Hsp_evalue>
               <Hsp_query-from>{hit.get("desde", 1)}</Hsp_query-from>
               <Hsp_query-to>{hit.get("hasta", 420)}</Hsp_query-to>
-              <Hsp_hit-from>1</Hsp_hit-from>
-              <Hsp_hit-to>420</Hsp_hit-to>
-              <Hsp_query-frame>0</Hsp_query-frame>
-              <Hsp_hit-frame>0</Hsp_hit-frame>
+              <Hsp_hit-from>{hit.get("hit_desde", 1)}</Hsp_hit-from>
+              <Hsp_hit-to>{hit.get("hit_hasta", 420)}</Hsp_hit-to>
+              <Hsp_query-frame>{hit.get("marco_query", 0)}</Hsp_query-frame>
+              <Hsp_hit-frame>{hit.get("marco_hit", 0)}</Hsp_hit-frame>
               <Hsp_identity>{hit.get("ident", 400)}</Hsp_identity>
               <Hsp_positive>410</Hsp_positive>
               <Hsp_gaps>0</Hsp_gaps>
               <Hsp_align-len>{hit.get("largo", 420)}</Hsp_align-len>{campos_extra_hsp}
-              <Hsp_qseq>AAAA</Hsp_qseq>
-              <Hsp_hseq>AAAA</Hsp_hseq>
-              <Hsp_midline>AAAA</Hsp_midline>
+              <Hsp_qseq>{hit.get("qseq", "MKTA")}</Hsp_qseq>
+              <Hsp_hseq>{hit.get("hseq", "MKVA")}</Hsp_hseq>
+              <Hsp_midline>{hit.get("midline", "MK A")}</Hsp_midline>
             </Hsp>
           </Hit_hsps>
         </Hit>""")

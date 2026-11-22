@@ -50,6 +50,8 @@ def test_devuelve_los_hits_leidos_y_pasa_la_query_por_la_entrada_estandar():
     assert hits == [{
         "id_hit": "h1", "descripcion": "Primera", "score": 887.1, "evalue": 0.0,
         "identidades": 419, "longitud_alineamiento": 420, "query_desde": 1, "query_hasta": 420,
+        "hit_desde": 1, "hit_hasta": 420, "query_alineada": "MKTA", "linea_coincidencias": "MK A",
+        "hit_alineado": "MKVA",
     }]
     assert ejecutor.entrada == QUERY_420
 
@@ -158,3 +160,33 @@ def test_con_identificador_ordinal_se_toma_el_id_de_la_definicion():
     (hit,) = AdaptadorBlastCli().leer_salida(xml)
 
     assert (hit["id_hit"], hit["descripcion"]) == ("demo_var08", "Variante sintetica")
+
+
+# --- _orientar (complejidad 2) ------------------------------------------------------------
+
+@pytest.mark.parametrize(
+    ("hit", "query_esperada", "hit_esperado"),
+    [
+        ({"desde": 154, "hasta": 210, "marco_query": -2}, (210, 154), (1, 420)),
+        ({"hit_desde": 652, "hit_hasta": 48, "marco_hit": -1}, (1, 420), (652, 48)),
+        ({"desde": 21, "hasta": 1280, "marco_query": 3}, (21, 1280), (1, 420)),
+    ],
+    ids=["query-marco-negativo", "hit-hebra-inversa-ya-ordenado", "marco-positivo"],
+)
+def test_las_coordenadas_se_orientan_segun_el_marco(hit, query_esperada, hit_esperado):
+    """CP-64 · Caja blanca, _orientar · CA-04: en un marco negativo las coordenadas van de mayor a menor."""
+    (leido,) = AdaptadorBlastCli().leer_salida(armar_salida_xml({"id": "h1", **hit}))
+
+    assert (leido["query_desde"], leido["query_hasta"]) == query_esperada
+    assert (leido["hit_desde"], leido["hit_hasta"]) == hit_esperado
+
+
+def test_sin_campos_de_marco_las_coordenadas_quedan_como_vienen():
+    """CP-64 · Caja blanca, _leer_hit sin Hsp_query-frame ni Hsp_hit-frame: no se reordena nada."""
+    xml = armar_salida_xml({"id": "h1", "desde": 5, "hasta": 9, "hit_desde": 20, "hit_hasta": 24})
+    for campo in ("Hsp_query-frame", "Hsp_hit-frame"):
+        xml = xml.replace(f"<{campo}>0</{campo}>", "")
+
+    (leido,) = AdaptadorBlastCli().leer_salida(xml)
+
+    assert (leido["query_desde"], leido["query_hasta"], leido["hit_desde"], leido["hit_hasta"]) == (5, 9, 20, 24)

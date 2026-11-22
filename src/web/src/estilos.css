@@ -131,3 +131,16 @@ h2 { font-size: 16px; font-weight: 600; margin: 0 0 4px; }
 .lista-ejemplos { padding-left: 18px; margin: 8px 0 0; }
 .lista-ejemplos li { margin-bottom: 6px; }
 .lista-ejemplos a { color: var(--primario); font-weight: 600; }
+
+/* Alineamiento base a base desplegable (CA-04) */
+.indicacion-tabla { margin: 4px 14px 8px; font-size: 12px; color: var(--texto-tenue); }
+.fila-hit { cursor: pointer; }
+.fila-hit.abierta { background: var(--primario-claro); }
+.desplegar { width: 22px; height: 22px; margin-right: 6px; padding: 0; border: 1px solid var(--borde); border-radius: 4px; background: #fff; color: var(--primario); font-size: 11px; cursor: pointer; vertical-align: middle; }
+.desplegar:focus-visible { outline: 2px solid var(--primario); outline-offset: 2px; }
+.fila-detalle td { background: #f8fafc; padding: 0 14px 14px; }
+.detalle-alineamiento { border: 1px solid var(--borde); border-radius: var(--radio); background: #fff; padding: 12px 14px; }
+.cabecera-detalle { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; font-size: 13px; color: var(--texto-medio); margin-bottom: 8px; }
+.cabecera-detalle strong { color: var(--texto); }
+.bloques { font-family: var(--mono); font-size: 12px; line-height: 1.45; margin: 0; overflow-x: auto; white-space: pre; }
+.leyenda-detalle { margin: 8px 0 0; font-size: 11.5px; color: var(--texto-tenue); }

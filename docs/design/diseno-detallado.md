@@ -93,7 +93,7 @@ Más allá de esas condiciones, es **la historia que justifica la existencia del
 
 | Dimensión | Contenido |
 |---|---|
-| **Funcionalidad** | `HU08_CU004_B`, slice básico `CU004_B` del caso de uso `CU004 · Ejecutar la búsqueda y ver sus resultados` (pasos 1 a 4). Caminos: el principal (ejecutar, guardar en el historial y mostrar la tabla) y uno de error (BLAST+ no termina bien: no se muestra tabla ni se guarda nada, como exige la garantía mínima de `CU004`). |
+| **Funcionalidad** | `HU08_CU004_B`, slice básico `CU004_B` del caso de uso `CU004 · Ejecutar la búsqueda y ver sus resultados` (pasos 1 a 4). Caminos: el principal (ejecutar, guardar en el historial, mostrar la tabla y desplegar el alineamiento base a base de un hit) y uno de error (BLAST+ no termina bien: no se muestra tabla ni se guarda nada, como exige la garantía mínima de `CU004`). |
 | **Estructura** | Contenedor **Aplicación Web** (patrón MVC, `DA-07`): Pantallas, Controlador de búsqueda, Modelo de búsqueda, Modelo de resultados y Cliente del Backend. Contenedor **Backend** (patrón Capas, `DA-02`): **Controladores** (presentación), **Ejecución y persistencia** (dominio), **Acceso a datos** y **Adaptador BLAST+** (datos). Sistema externo **BLAST+**. Estilo base cliente-servidor (`DA-01`). **Componente principal: Ejecución y persistencia.** |
 | **Calidad** | `EC-01` · hasta cinco búsquedas concurrentes sin cruce de resultados. Tácticas: *introducir concurrencia* y *encapsular*. Decisión: `DA-04` (un subproceso de BLAST+ por búsqueda). `EC-02` · cambio menor de versión de BLAST+ sin romper la lectura de la salida. Tácticas: *adaptar la interfaz* y *encapsular*. Decisión: `DA-03` (Adaptador BLAST+ dedicado en la capa de datos). |
 | **Dominio** | Entidades del modelo de dominio que intervienen: `Busqueda` y `Alineamiento` como clases; `SecuenciaQuery`, `ParametrosPreBusqueda` (con su `VarianteBlast` y su `ModoEjecucion`) y `BaseDeDatos` como datos de la búsqueda. No intervienen `Investigador`, `FiltroPostBusqueda`, `Reporte` ni `FormatoDescarga` (ver [3.2](#32-entidades-del-modelo-de-dominio-que-intervienen)). |
@@ -143,12 +143,15 @@ La verificación completa de coherencia con la arquitectura está en la [secció
 ### 3.1 Enunciado y criterios de aceptación
 
 > **Como** investigador/a,
-> **quiero** que el sistema invoque a BLAST+ en segundo plano sobre mi búsqueda validada, con indicador de progreso y opción de cancelar, y que al terminar me muestre los alineamientos en una tabla y guarde automáticamente la búsqueda en el historial,
+> **quiero** que el sistema invoque a BLAST+ en segundo plano sobre mi búsqueda validada, con indicador de progreso y opción de cancelar, y que al terminar me muestre los alineamientos en una tabla, me deje ver cada alineamiento base a base y guarde automáticamente la búsqueda en el historial,
 > **para** poder seguir trabajando en la aplicación mientras la búsqueda corre, ver los resultados apenas estén listos y no perder la búsqueda aunque no llegue a refinarla ni descargarla en esta sesión.
 
 - **CA-01. Ejecución asíncrona con indicador de progreso.** **Given** una búsqueda ya configurada y validada (postcondición de `CU003`), **When** el investigador presiona "Ejecutar búsqueda" y el sistema invoca a BLAST+ en segundo plano, **Then** la interfaz muestra un indicador de progreso visible y permanece navegable: el investigador puede desplazarse dentro de la aplicación sin que la ejecución se interrumpa.
 - **CA-02. Presentación de la tabla al finalizar.** **Given** una búsqueda en ejecución que BLAST+ termina exitosamente, **When** el sistema recibe el conjunto crudo de alineamientos, **Then** presenta los resultados en una tabla con al menos las columnas: identificador del hit, score, E-value observado, porcentaje de identidad y porcentaje de cobertura.
 - **CA-03. Persistencia automática en el historial.** **Given** una búsqueda que BLAST+ terminó exitosamente, **When** el sistema recibe su conjunto crudo de alineamientos, **Then** registra en el historial (D2), antes de presentar la tabla, una entrada con los parámetros pre-búsqueda, la base de datos usada, el timestamp y el conjunto **completo** de resultados crudos que devolvió BLAST+ (antes de cualquier filtro post-búsqueda), sin que el investigador tenga que ejercer `CU005` ni `CU006` para que la persistencia ocurra.
+- **CA-04. Alineamiento base a base de cada hit.** **Given** la tabla de resultados de una búsqueda que terminó exitosamente, **When** el investigador selecciona una fila, **Then** se despliega debajo de esa fila el alineamiento del hit base a base (el tramo de la query, la línea de coincidencias y el tramo del hit, con sus coordenadas), y al volver a seleccionarla se pliega.
+
+> **Agregado de CA-04.** Surgió al probar la primera versión implementada: la tabla mostraba los porcentajes, pero no dejaba ver qué bases o residuos coincidían. El alineamiento es parte del conjunto crudo que devuelve BLAST+, así que también queda guardado en el historial (CA-03). Se agregó a [`historias-usuario.md`](../requeriments/historias-usuario.md), al paso 4 de `CU004` y a RF-09 del [SRS](../requeriments/srs.md).
 
 > **Precisión de CA-03.** La redacción original registraba la búsqueda "cuando el sistema termina de mostrar" la tabla. Eso chocaba con la garantía mínima de `CU004` ("si la tabla se muestra, la entrada en D2 también queda escrita"): si se muestra primero y se guarda después, una falla entre los dos pasos deja una tabla visible sin entrada en el historial. Se invirtió el orden (primero se guarda, después se muestra) en [`historias-usuario.md`](../requeriments/historias-usuario.md) y en el flujo de `CU004` de [`casos-de-uso.md`](../requeriments/casos-de-uso.md).
 
@@ -218,6 +221,7 @@ classDiagram
 | **CA-01** | Lanzar la búsqueda sin bloquear la interfaz y mostrar un indicador de progreso hasta que llegue la respuesta | `PantallaBusqueda` (delega y muestra el estado de los Modelos); `ControladorBusqueda` (marca la búsqueda en ejecución en `ModeloBusqueda` y pide la ejecución a `ClienteBackend` de forma asíncrona); `ControladorEjecucion` | La interfaz sigue navegable mientras BLAST+ corre, porque nadie en el cliente se queda bloqueado esperando la respuesta |
 | **CA-02** | Al terminar BLAST+, mostrar la tabla con hit, score, E-value, % identidad y % cobertura | `AdaptadorBlast` (invoca y lee la salida); `Busqueda` y `Alineamiento`, que calcula sus porcentajes; en el cliente, `ControladorBusqueda` carga las filas en `ModeloResultados` y `PantallaBusqueda` las dibuja al observar el cambio | `EC-02`: si la salida trae campos nuevos, la tabla igual sale con los campos obligatorios intactos |
 | **CA-03** | Guardar en el historial la búsqueda con parámetros, base, timestamp y todos los alineamientos crudos | `RepositorioHistorial` (arma el registro a partir de `Busqueda`) y `ConexionBD` (lo escribe en la base en una transacción) | Nunca se muestra una tabla sin su entrada en el historial: primero se guarda y después se devuelve la tabla |
+| **CA-04** | Desplegar el alineamiento base a base de un hit al seleccionar su fila | `AdaptadorBlast` (lee las tres líneas del alineamiento y orienta las coordenadas según la hebra); `Alineamiento` (lo divide en bloques con sus coordenadas); `PantallaBusqueda` (lo despliega y lo pliega) | Las coordenadas de cada bloque coinciden con las que imprime BLAST+, también en la hebra inversa y en las búsquedas traducidas |
 | **`EC-01`** · Concurrencia | Hasta cinco investigadores ejecutan a la vez | Cada solicitud se atiende en su propio hilo del servidor; `AdaptadorBlast` lanza un subproceso propio por búsqueda | **Cero cruces de resultados**: los resultados vuelven por la misma llamada que los pidió, sin estado compartido entre búsquedas |
 | **`EC-02`** · Cambio de versión de BLAST+ | BLAST+ devuelve campos que el sistema no conoce | `AdaptadorBlast`, que es el único que conoce el formato de la salida | El 100 % de las salidas "casi conocidas" conserva los campos obligatorios y deja una advertencia en el log |
 
@@ -253,7 +257,7 @@ flowchart LR
     db[("Base de datos<br/>historial D2")]
     blast["BLAST+<br/>(sistema externo)"]
 
-    inv -->|presiona Ejecutar| ui
+    inv -->|presiona Ejecutar<br/>o selecciona un hit| ui
     ui -->|delega la acción| cb
     cb -->|lee la configuración<br/>y cambia el estado| mb
     cb -->|carga las filas| mr
@@ -320,8 +324,10 @@ flowchart LR
 | R5 | Los campos de la salida de BLAST+ que no se conocen se ignoran y se advierten, sin tocar los conocidos (`EC-02`) | `AdaptadorBlast` | Táctica *adaptar la interfaz*: el formato de BLAST+ se conoce en un solo lugar (`DA-03`) |
 | R6 | La ejecución pasa por los estados *en ejecución*, *finalizada* o *con error*, y la pantalla muestra progreso, tabla o mensaje según el estado | `ModeloBusqueda` (guarda el estado) y `ControladorBusqueda` (lo cambia) | Es estado de la interacción en el cliente, no del dominio. La Vista solo lo lee, al observar el Modelo, para saber qué dibujar |
 | R7 | El registro del historial se escribe completo o no se escribe (la búsqueda y todos sus alineamientos en una sola transacción) | `ConexionBD` | Si la escritura falla a la mitad, no puede quedar una búsqueda con parte de sus alineamientos. La transacción es un detalle del motor de base de datos, y solo la frontera hacia la base lo conoce |
+| R8 | El alineamiento base a base se presenta en bloques de 60 columnas, cada uno con las coordenadas de la query y del hit donde empieza y termina; un hueco ocupa una columna pero no una posición (CA-04) | Entidad `Alineamiento` | Experto: el alineamiento tiene las tres líneas y sus coordenadas. La Vista solo dibuja los bloques |
+| R9 | En un marco de lectura negativo, las coordenadas se informan de mayor a menor, como en la salida de texto de BLAST+ | `AdaptadorBlast` | Es un detalle del formato XML de BLAST+ (indica la hebra en un campo aparte), y ese formato se conoce en un solo lugar (`DA-03`) |
 
-Las reglas del dominio (R1 a R5) viven en el Backend. La pantalla no aplica ninguna: solo muestra lo que tienen los Modelos.
+Las reglas del dominio (R1 a R5, R8 y R9) viven en el Backend. La pantalla no aplica ninguna: solo muestra lo que tienen los Modelos.
 
 #### 3.4.2 Elementos del diagrama y componentes de la arquitectura
 
@@ -402,6 +408,7 @@ sequenceDiagram
     loop por cada alineamiento
         B->>AL: calcular_porcentaje_identidad()
         B->>AL: calcular_porcentaje_cobertura()
+        B->>AL: dividir_en_bloques()
     end
     B-->>CE: filas
     CE-->>CL: filas
@@ -411,6 +418,11 @@ sequenceDiagram
     Note over UI,MR: la Vista observa el cambio de los Modelos<br/>(solo lectura, DA-07) y se redibuja
     UI->>UI: mostrar_resultados(filas)
     UI-->>Inv: tabla con hit, score, E-value, % identidad y % cobertura
+    opt el investigador selecciona una fila (CA-04)
+        Inv->>UI: seleccionar_fila(indice)
+        UI->>UI: mostrar_alineamiento(fila)
+        UI-->>Inv: alineamiento base a base, en bloques con coordenadas
+    end
 ```
 
 Las tácticas de calidad se ven como operaciones concretas:
@@ -472,8 +484,10 @@ Este camino cubre la garantía mínima de `CU004`: si la ejecución no termina b
 | Crear la `Busqueda` | `ControladorEjecucion` | Creador: es quien recibe la configuración con la que se inicializa |
 | Crear los `Alineamiento` a partir de los hits | `Busqueda` | Creador: la búsqueda contiene a sus alineamientos y tiene el dato que les falta (la longitud de la query) |
 | Calcular % identidad y % cobertura | `Alineamiento` | Experto en información |
+| Dividir el alineamiento en bloques con sus coordenadas | `Alineamiento` | Experto en información: tiene las tres líneas y las coordenadas |
+| Desplegar y plegar el alineamiento de una fila | `PantallaBusqueda` | Es estado de la Vista (qué filas están abiertas): no cambia ningún Modelo |
 | Armar las filas de la tabla | `Busqueda` | Experto: conoce todos sus alineamientos |
-| Invocar a BLAST+ y leer su salida, advirtiendo los campos desconocidos | `AdaptadorBlast` | Bajo acoplamiento (es lo único que conoce a BLAST+) y alta cohesión |
+| Invocar a BLAST+ y leer su salida (incluido el alineamiento base a base, con las coordenadas orientadas según la hebra), advirtiendo los campos desconocidos | `AdaptadorBlast` | Bajo acoplamiento (es lo único que conoce a BLAST+) y alta cohesión |
 | Armar el registro del historial a partir de la búsqueda y pedir que se escriba | `RepositorioHistorial` | Alta cohesión y bajo acoplamiento: el controlador pide "guardar" sin saber cómo ni dónde se guarda |
 | Escribir el registro en la base de datos en una sola transacción | `ConexionBD` | Bajo acoplamiento y alta cohesión: es lo único que conoce el motor de base de datos y SQL |
 
@@ -509,6 +523,7 @@ Al bajar al diseño aparecieron diferencias con documentos anteriores. Se docume
 |---|---|---|
 | [`modelo-dominio.md`](../requeriments/modelo-dominio.md#registro-de-cambios) | `VarianteBlast` y `ModoEjecucion` cuelgan de `ParametrosPreBusqueda`; `FiltroPostBusqueda` se conecta con `Alineamiento` y `Reporte` en vez de con `Busqueda` (cambios 8 y 9). `ProgramaBlast` se renombra `VarianteBlast` (cambio 11) | Casi todas las relaciones pasaban por `Busqueda`, aunque varias entidades se relacionan entre sí sin pasar por ella. El nombre `ProgramaBlast` se confundía con BLAST+ |
 | [`historias-usuario.md`](../requeriments/historias-usuario.md) y [`casos-de-uso.md`](../requeriments/casos-de-uso.md) | Orden de CA-03 de `HU08` y del flujo de `CU004`: primero se guarda en el historial y después se muestra la tabla | Ver la precisión de CA-03 en [3.1](#31-enunciado-y-criterios-de-aceptación) |
+| [`historias-usuario.md`](../requeriments/historias-usuario.md), [`casos-de-uso.md`](../requeriments/casos-de-uso.md) y [`srs.md`](../requeriments/srs.md) | Nuevo CA-04 de `HU08`; el paso 4 de `CU004` y RF-09 incluyen ver el alineamiento base a base de cada hit | Surgió al probar la primera versión implementada (ver 3.1) |
 
 ---
 
@@ -537,6 +552,7 @@ classDiagram
             +mostrar_progreso(configuracion, inicio, transcurrido)
             +mostrar_resultados(filas, configuracion, modeloBusqueda)
             +mostrar_error(mensaje, configuracion, reintentar)
+            +mostrar_alineamiento(fila)
         }
         class ControladorBusqueda {
             -modeloBusqueda: ModeloBusqueda
@@ -606,9 +622,22 @@ classDiagram
             +longitud_alineamiento: int
             +query_desde: int
             +query_hasta: int
+            +hit_desde: int
+            +hit_hasta: int
+            +query_alineada: str
+            +linea_coincidencias: str
+            +hit_alineado: str
             +longitud_query: int
             +calcular_porcentaje_identidad() float
             +calcular_porcentaje_cobertura() float
+            +dividir_en_bloques(ancho: int) list~dict~
+        }
+        class Coordenadas {
+            <<privada · _Coordenadas>>
+            -sentido: int
+            -paso: int
+            -posicion: int
+            +avanzar(tramo: str) tuple
         }
         class AdaptadorBlast {
             <<interface>>
@@ -662,6 +691,7 @@ classDiagram
             <<boundary>>
             -ruta: Path
             +ejecutar_transaccion(registro: list~Sentencia~)
+            -agregar_columnas_faltantes(conexion)
             -abrir_conexion() Connection
         }
     }
@@ -680,6 +710,7 @@ classDiagram
     ControladorEjecucion --> RepositorioHistorial
     ControladorEjecucion ..> Busqueda : crea
     Busqueda "1" *-- "*" Alineamiento : produce
+    Alineamiento ..> Coordenadas : usa
     AdaptadorBlastCli ..|> AdaptadorBlast
     AdaptadorBlastCli --> EjecutorComando
     BlastSimulado ..|> EjecutorComando
@@ -717,11 +748,13 @@ Se recorrió el diagrama obtenido contra el diagrama de robustez (3.4) y las dos
 | V8 | `ConexionBD` crea el esquema de la base al construirse, y `Busqueda` y `ModeloBusqueda` rechazan operaciones fuera de orden (I5, I6) | Nada: son reglas de integridad de cada clase, no mensajes entre participantes | Se mantienen; están probadas (CP-34, CP-47) |
 | V9 | La ruta HTTP y su `SolicitudEjecucion` no figuran como clases del diseño | Nada | Se mantiene: es código del framework sin lógica propia (nota de 3.4.2); solo valida la forma de la solicitud (CP-17) |
 | V10 | La base de datos es SQLite; el contenedor *Base de datos* del documento de arquitectura es PostgreSQL | Ninguno de los dos: la persistencia es de libre elección para esta entrega | Se documenta. Pasar a PostgreSQL solo cambia `ConexionBD` (el motor) y el esquema; ni el repositorio ni el controlador cambian |
+| V11 | `_Coordenadas` (privada de `alineamiento.py`) no figura en las secuencias | Nada: es un detalle interno de `Alineamiento.dividir_en_bloques`, que sí figura | Se mantiene. Separa el avance de la posición (sentido y paso) del armado de los bloques, para que cada método tenga una sola responsabilidad |
+| V12 | `ConexionBD` agrega las columnas que le faltan a un historial creado con una versión anterior | Nada: es mantenimiento del esquema, no un mensaje entre participantes | Se mantiene (decisión I11); está probado (CP-66) |
 
 **Lo que se comprobó.**
 
 - **Clases:** cada participante de las secuencias es una clase (o una interfaz) del diagrama, y cada mensaje es una operación con el mismo nombre.
-- **Reglas:** cada regla vive donde dice la robustez (3.4.1). `Alineamiento` calcula sus porcentajes (R1), `Busqueda` crea el conjunto completo de alineamientos (R2), `ControladorEjecucion` guarda antes de devolver la tabla (R3), `AdaptadorBlastCli` detecta el error y los campos desconocidos (R4 y R5), `ModeloBusqueda` guarda el estado (R6) y `ConexionBD` escribe todo o nada (R7).
+- **Reglas:** cada regla vive donde dice la robustez (3.4.1). `Alineamiento` calcula sus porcentajes (R1) y divide el alineamiento en bloques (R8), `Busqueda` crea el conjunto completo de alineamientos (R2), `ControladorEjecucion` guarda antes de devolver la tabla (R3), `AdaptadorBlastCli` detecta el error y los campos desconocidos y orienta las coordenadas (R4, R5 y R9), `ModeloBusqueda` guarda el estado (R6) y `ConexionBD` escribe todo o nada (R7).
 - **Clases que no son participantes directos:** las que no figuran en ninguna secuencia son implementaciones de un participante (V3 y V4), el mecanismo de observación (V5) o datos que viajan en un mensaje (`Hit`, `ResultadoComando`, `ErrorBlast`).
 - **Entidades no anémicas:** `Alineamiento` y `Busqueda` tienen comportamiento propio (cálculo de porcentajes, creación de alineamientos, armado de la tabla, control de integridad). `ControladorEjecucion` no tiene ningún `if` (complejidad 1, sección 7.3).
 
@@ -740,7 +773,7 @@ Se recorrió el diagrama obtenido contra el diagrama de robustez (3.4) y las dos
 | `ClienteBackend` | Hablar con el Backend por HTTP y traducir su error a `ErrorBlast` | Alta cohesión y bajo acoplamiento: es lo único del cliente que conoce la interfaz REST |
 | `ControladorEjecucion` | Coordinar la ejecución en el servidor y crear la `Busqueda` | Controlador; Creador (tiene la configuración con la que se inicializa la búsqueda) |
 | `Busqueda` | Crear sus alineamientos, armar la tabla y conocer los datos de la query | Creador (contiene a sus alineamientos); Experto en información |
-| `Alineamiento` | Calcular su % de identidad y su % de cobertura | Experto en información |
+| `Alineamiento` | Calcular su % de identidad y su % de cobertura, y dividir su alineamiento en bloques con coordenadas | Experto en información |
 | `AdaptadorBlastCli` | Invocar a BLAST+ y traducir su salida a hits | Bajo acoplamiento y alta cohesión: es lo único que conoce el formato de BLAST+ |
 | `RepositorioHistorialSqlite` | Decidir qué se guarda de una búsqueda (el registro) | Alta cohesión: no sabe cómo se habla con el motor |
 | `ConexionBD` | Hablar con el motor de base de datos y garantizar la transacción | Alta cohesión y bajo acoplamiento: es lo único que conoce SQLite |
@@ -756,6 +789,7 @@ Se recorrió el diagrama obtenido contra el diagrama de robustez (3.4) y las dos
 | D5 | El BLAST+ simulado reemplaza al programa, no al adaptador | El adaptador real (comando y lectura del XML) se ejecuta igual en todos los modos, así `EC-02` se verifica también sin BLAST+ instalado | El simulado devuelve siempre la misma salida grabada |
 | D6 | Los colaboradores se reciben por el constructor y se arman en un solo lugar (`arranque.py` y `main.jsx`) | Las pruebas inyectan dobles sin tocar el código de las clases | — |
 | D7 | La Vista observa a los Modelos (`ModeloObservable`), sin que los Modelos la conozcan | Es la variante de MVC de `DA-07`. Cuando la búsqueda termina, la Vista se redibuja sola, aunque el investigador esté en otra sección | La Vista depende de la interfaz de lectura de los Modelos |
+| D8 | Los bloques del alineamiento y sus coordenadas se calculan en `Alineamiento` (Backend), no en la Vista | Calcular las coordenadas exige reglas de BLAST+ (huecos, hebra inversa, búsquedas traducidas). En el dominio quedan probadas y se verificaron contra la salida de texto del propio BLAST+ | Las filas que viajan al cliente son más grandes (llevan los bloques) |
 
 ### 5.3 Patrones de diseño
 
@@ -828,6 +862,9 @@ Estas decisiones no estaban en los diagramas. Se revisan en la validación del m
 | I7 | `ConexionBD` crea el esquema al construirse, y SQLite trabaja en modo WAL | Instalación sin pasos manuales; varias búsquedas pueden escribir a la vez (`EC-01`) |
 | I8 | La ruta HTTP responde 502 con `{"tipo": "ErrorBlast", "mensaje": …}` y 422 si la solicitud está mal formada | `ClienteBackend` distingue el error de BLAST+ (que muestra literal) de un error de comunicación |
 | I9 | `PantallaBusqueda` dibuja además el estado previo a ejecutar y una sección de ayuda | El estado previo es el punto de partida de las secuencias; la sección de ayuda permite comprobar que se puede navegar sin interrumpir la ejecución (CA-01) |
+| I10 | Las coordenadas se orientan según el marco de lectura (`Hsp_query-frame`, `Hsp_hit-frame`) | El XML de BLAST+ informa ascendentes las coordenadas de una query leída en un marco negativo (`blastx`), y la hebra va en un campo aparte. Se detectó comparando con la salida de texto de BLAST+ |
+| I11 | `ConexionBD` agrega las columnas nuevas a un historial creado con la versión anterior (`ALTER TABLE`) | Quien ya tenía un historial puede seguir usándolo sin borrarlo; las búsquedas viejas quedan sin el detalle base a base |
+| I12 | Qué filas de la tabla están desplegadas es estado de la Vista, no de un Modelo | Es presentación pura: no cambia la búsqueda ni sus resultados, y no se guarda |
 
 ---
 
@@ -856,7 +893,7 @@ Cada caso indica su técnica y su origen: un criterio de aceptación (CA), una r
 |---|---|---|---|---|---|
 | CP-01 | Caja negra | CA-01 | Búsqueda validada; el Backend todavía no respondió | `ejecutar()` devuelve el control; la búsqueda queda *en ejecución* con su hora de inicio y sin resultados; el Backend recibió la configuración | `ControladorBusqueda.test.js` |
 | CP-02 | Caja negra, partición de estados | CA-01 | Búsqueda en ejecución; se pide ejecutar otra vez | Se rechaza; el Backend recibe una sola solicitud | `ControladorBusqueda.test.js` |
-| CP-03 | Caja negra | CA-02 | El adaptador devuelve dos hits | Dos filas, en el orden de BLAST+, con id, descripción, score, E-value, % identidad y % cobertura | `test_controlador_ejecucion.py` |
+| CP-03 | Caja negra | CA-02 | El adaptador devuelve dos hits | Dos filas, en el orden de BLAST+, con id, descripción, score, E-value, % identidad, % cobertura y el alineamiento | `test_controlador_ejecucion.py` |
 | CP-04 | Caja negra, valores límite | CA-02, R1 | Alineamiento de 300 sobre una query de 420; 300, 299 y 0 identidades | 100 %, 99,67 % y 0 % de identidad | `test_alineamiento.py` |
 | CP-05 | Caja negra, clases de equivalencia y valores límite | CA-02, R1 | Query de 420; tramos 1–420, 1–210, 420–211 (invertido), 1–1 y 1–430 | 100 %, 50 %, 50 %, 0,24 % y 100 % (tope) de cobertura | `test_alineamiento.py` |
 | CP-06 | Caja negra, valores límite inválidos | CA-02 | Alineamiento de longitud 0, o query de longitud 0 | No se crea el alineamiento (`ValueError`) | `test_alineamiento.py` |
@@ -864,7 +901,7 @@ Cada caso indica su técnica y su origen: un criterio de aceptación (CA), una r
 | CP-08 | Caja negra, clase "sin hits" | CA-02, CA-03 | BLAST+ no devuelve hits | Tabla vacía; la búsqueda igual queda guardada, con 0 alineamientos | `test_controlador_ejecucion.py` |
 | CP-09 | Caja negra | CA-03, R2 | 15 hits de calidad variada | El historial recibe parámetros, base, fecha y los 15 alineamientos, en orden | `test_controlador_ejecucion.py` |
 | CP-10 | Caja negra | CA-03, R3 | El repositorio falla al guardar | El error se propaga y no se devuelve ninguna tabla | `test_controlador_ejecucion.py` |
-| CP-11 | Caja negra | CA-03 | Búsqueda con 2 alineamientos; SQLite vacío | Una fila en `busqueda` (fecha, variante, modo, base, secuencia y parámetros en JSON) y dos en `alineamiento`, con sus valores | `test_acceso_datos.py` |
+| CP-11 | Caja negra | CA-03 | Búsqueda con 2 alineamientos; SQLite vacío | Una fila en `busqueda` (fecha, variante, modo, base, secuencia y parámetros en JSON) y dos en `alineamiento`, con sus valores y las tres líneas del alineamiento | `test_acceso_datos.py` |
 | CP-12 | Caja negra | R7 | Registro cuya segunda sentencia viola una restricción | Error; la tabla `busqueda` queda vacía | `test_acceso_datos.py` |
 | CP-13 | Caja negra | R4 | El adaptador lanza `ErrorBlast` | El error llega con el mensaje literal; no se guarda nada | `test_controlador_ejecucion.py` |
 | CP-14 | Caja negra | R4, R6 | El cliente lanza `ErrorBlast` | La búsqueda queda *con error* y con el mensaje literal; no se cargan resultados | `ControladorBusqueda.test.js` |
@@ -874,7 +911,7 @@ Cada caso indica su técnica y su origen: un criterio de aceptación (CA), una r
 | CP-18 | Caja negra | **EC-01** | 5 búsquedas a la vez; BLAST+ con demoras distintas (50 a 400 ms); historial en SQLite | Las cinco están en curso al mismo tiempo (una barrera lo obliga); cada una recibe y guarda solo sus 3 hits: **cero cruces** | `test_escenarios_calidad.py` |
 | CP-19 | Caja negra | **EC-02**, R5 | Salida con `Hit_taxid` y `Hsp_nuevo-campo` | Los mismos hits que sin esos campos y una advertencia que los nombra | `test_escenarios_calidad.py` |
 | CP-20 | Caja negra, valor límite | EC-02 | Salida sin `Hsp_evalue`, `Hsp_identity` o `Hit_id` | `ErrorBlast` que nombra el campo faltante | `test_escenarios_calidad.py` |
-| CP-21 | Caja blanca | `AdaptadorBlastCli.ejecutar`, camino principal | BLAST+ termina con código 0 | Hits con sus 8 campos; la query llega por la entrada estándar | `test_adaptador_blast_cli.py` |
+| CP-21 | Caja blanca | `AdaptadorBlastCli.ejecutar`, camino principal | BLAST+ termina con código 0 | Hits con sus 13 campos (incluidas las coordenadas del hit y las tres líneas del alineamiento); la query llega por la entrada estándar | `test_adaptador_blast_cli.py` |
 | CP-22 | Caja blanca | `ejecutar`, BLAST+ no instalado | El ejecutor lanza `FileNotFoundError` | `ErrorBlast` "No se encontró el programa 'blastp'" | `test_adaptador_blast_cli.py` |
 | CP-23 | Caja blanca | `ejecutar`, tiempo límite | El ejecutor lanza `TimeoutExpired` (límite de 5 s) | `ErrorBlast` "no terminó dentro del límite de 5 segundos" | `test_adaptador_blast_cli.py` |
 | CP-24 | Caja blanca | `ejecutar`, código ≠ 0 con mensaje | Código 2 y el stderr de BLAST+ | `ErrorBlast` con el stderr literal | `test_adaptador_blast_cli.py` |
@@ -913,12 +950,21 @@ Cada caso indica su técnica y su origen: un criterio de aceptación (CA), una r
 | CP-57 | Caja negra | Precondición de HU08 | Se modifica el objeto original después de crear el modelo | La configuración validada del modelo no cambia y está congelada | `Modelos.test.js` |
 | CP-58 | Caja negra | CA-03 (agregada al ver la cobertura) | Reloj controlado; la búsqueda termina 4 s después, bien o con error | `obtener_fin()` es la hora en que terminó | `Modelos.test.js` |
 | CP-59 | Caja negra | CA-02 | Configuración en modo remoto | El adaptador recibe la variante, la secuencia, la base, `remota = True` y los parámetros | `test_controlador_ejecucion.py` |
+| CP-60 | Caja negra, valores límite | CA-04, R8 | Alineamientos de 60, 61, 130 y 0 columnas | 1 bloque (1–60); 2 bloques (el segundo de 1 columna); 3 bloques (1–60, 61–120, 121–130); ningún bloque. Las tres líneas de cada bloque tienen el mismo largo | `test_alineamiento.py` |
+| CP-61 | Caja negra | CA-04, R8 | Query con 60 huecos en el segundo bloque | Los huecos no avanzan la coordenada; un bloque solo de huecos termina antes de empezar (61–60), como en BLAST+ | `test_alineamiento.py` |
+| CP-62 | Caja negra | CA-04, R8 | Hit en la hebra inversa (500→431) | Las coordenadas del hit bajan: 500–441 y 440–431 | `test_alineamiento.py` |
+| CP-63 | Caja negra | CA-04, R8 | Búsqueda traducida: 70 residuos que ocupan los nucleótidos 21 a 230 | La query avanza de a tres por residuo: 21–200 y 201–230 | `test_alineamiento.py` |
+| CP-64 | Caja blanca | `_orientar` y `_leer_hit` (marco) · CA-04, R9 | Query en marco negativo con coordenadas ascendentes; hit en hebra inversa ya descendente; marco positivo; salida sin campos de marco | 210–154; 652–48 sin cambios; sin cambios; sin cambios | `test_adaptador_blast_cli.py` |
+| CP-65 | Caja negra | CA-04 | Un hit con coordenadas 5–12 y 30–37 | La fila trae las coordenadas y un bloque con las tres líneas | `test_controlador_ejecucion.py` |
+| CP-66 | Caja blanca | `ConexionBD._agregar_columnas_faltantes` · CA-03 | Historial creado con el esquema anterior, con una búsqueda guardada | Se agregan las columnas nuevas, la búsqueda vieja se conserva y se puede guardar una nueva con su alineamiento | `test_acceso_datos.py` |
+| CP-67 | Integración (opcional) | CA-04 con BLAST+ real | `blastp` real sobre la base de demostración, en XML y en texto (`-outfmt 0`) | Cada bloque de cada hit coincide con el que imprime BLAST+ | `test_blast_real.py` |
 
 **Cada criterio de aceptación y cada escenario llega a una prueba:**
 
 - **CA-01:** CP-01 y CP-02.
 - **CA-02:** CP-03 a CP-08, CP-16, CP-54, CP-55 y CP-59.
-- **CA-03:** CP-08 a CP-12 y CP-58.
+- **CA-03:** CP-08 a CP-12, CP-58 y CP-66.
+- **CA-04:** CP-60 a CP-65 y CP-67.
 - **Garantía mínima de `CU004` (R4):** CP-13 a CP-15 y CP-56.
 - **`EC-01`:** CP-18.
 - **`EC-02`:** CP-19 y CP-20.
@@ -935,14 +981,19 @@ Se calcula para las operaciones que implementa la HU, como decisiones más uno. 
 | `Busqueda.registrar_resultados` | `if` ya registrados, ciclo por hit | 3 | Ya registrados: CP-34 · con hits: CP-09 · sin hits: CP-08 |
 | `Busqueda.tabla_resultados` | Ciclo por alineamiento | 2 | Con alineamientos: CP-03 · sin: CP-08 |
 | `Alineamiento.__init__` | `if` longitud del alineamiento, `if` longitud de la query | 3 | Válido: CP-04 · alineamiento 0: CP-06 · query 0: CP-06 |
+| `Alineamiento.dividir_en_bloques` | Ciclo por bloque | 2 | Con bloques: CP-60 · sin columnas: CP-60 |
+| `_Coordenadas.__init__` | Expresión condicional del sentido | 2 | Ascendente: CP-60 · descendente: CP-62 |
+| `_Coordenadas.avanzar` | Expresión condicional (bloque sin residuos) | 2 | Con residuos: CP-60 · solo huecos: CP-61 |
 | `AdaptadorBlastCli.ejecutar` | 2 `except`, `if` código ≠ 0, `or` (mensaje vacío) | 5 | Bien: CP-21 · sin BLAST+: CP-22 · tiempo límite: CP-23 · error con mensaje: CP-24 · error sin mensaje: CP-25 |
 | `AdaptadorBlastCli._armar_comando` | `if` carpeta, `if` remota, ciclo de opciones, `if` parámetro presente | 5 | Básico: CP-26 · remota: CP-27 · con parámetros: CP-28 · con carpeta: CP-29 · (parámetro ausente: CP-26) |
 | `AdaptadorBlastCli.leer_salida` | `except` XML, ciclo de etiquetas, `if` desconocidos, ciclo de hits | 5 | XML inválido: CP-30 · sin hits: CP-31 · con hits: CP-21 · con desconocidos: CP-19. El ciclo de etiquetas siempre da al menos una vuelta (la raíz), así que el quinto camino no es factible |
-| `AdaptadorBlastCli._leer_hit` | `if` sin Hsp, `if` id ordinal | 3 | Normal: CP-21 · sin Hsp: CP-32 · id ordinal: CP-33 |
+| `AdaptadorBlastCli._leer_hit` | `if` sin Hsp, `if` id ordinal, 2 `or` (campos de marco ausentes) | 5 | Normal: CP-21 · sin Hsp: CP-32 · id ordinal: CP-33 · sin campos de marco: CP-64 (los dos `or` se recorren juntos en ese caso) |
+| `_orientar` | `if` marco negativo | 2 | Negativo: CP-64 · positivo o cero: CP-64 |
 | `_leer_campo_obligatorio` | `if` ausente | 2 | Presente: CP-21 · ausente: CP-20 |
 | BLAST+ simulado (`BlastSimulado.__call__`) | `if` base desconocida con `and`, `if` campo nuevo, `or` (carpeta) | 5 | Base conocida: CP-38 · desconocida con y sin carpeta: CP-39 · remoto: CP-40 · campo nuevo: CP-41 |
 | `RepositorioHistorialSqlite.guardar` | Ciclo por alineamiento | 2 | Con alineamientos: CP-11 · sin: CP-43 |
 | `ConexionBD.ejecutar_transaccion` | Ciclo por sentencia (y la transacción que se deshace si una falla) | 2 | Todas bien: CP-11 · una falla: CP-12 |
+| `ConexionBD._agregar_columnas_faltantes` | Ciclo por columna, ciclo de la comprensión, `if` columna ausente | 4 | Historial nuevo (ninguna falta): CP-11 · historial anterior (faltan): CP-66. Los dos ciclos siempre dan vueltas (la lista de columnas y la tabla no están vacías), así que los otros dos caminos no son factibles |
 | Ruta `ejecutar_busqueda` (Controladores) | `except ErrorBlast` | 2 | Bien: CP-16 · error de BLAST+: CP-15 (la solicitud mal formada se rechaza antes: CP-17) |
 | `crear_app` | `if` carpeta, `and` `index.html` | 3 | Sin carpeta: CP-16 · sin `index.html`: CP-44 · con `index.html`: CP-44 |
 | `ControladorBusqueda.ejecutar` (JS) | `catch` | 2 | Bien: CP-07 · error: CP-14 (el rechazo de una segunda ejecución ocurre antes del `try`: CP-02) |
@@ -956,7 +1007,7 @@ Ninguna operación supera complejidad 5, así que no hace falta dividir ninguna;
 
 | Suite | Pruebas | Resultado | Cobertura |
 |---|---|---|---|
-| Backend (pytest) | 62 (60 sin BLAST+ real) | Todas pasan; las 2 de integración se omiten si falta BLAST+ o la base | 100 % de ramas, 99 % de líneas |
+| Backend (pytest) | 76 (73 sin BLAST+ real) | Todas pasan; las 3 de integración se omiten si falta BLAST+ o la base | 100 % de ramas, 99 % de líneas |
 | Aplicación Web (Vitest) | 18 | Todas pasan | 100 % de sentencias, ramas, funciones y líneas |
 
 El reporte completo y su análisis (qué no se cubrió y por qué, qué pruebas se agregaron al ver el reporte y qué prueba pasaba sin verificar la regla) están en [`cobertura.md`](cobertura.md).
@@ -974,6 +1025,7 @@ Extiende la tabla de trazabilidad del documento de arquitectura (sección 11) co
 | `HU08` · CA-01 · ejecución asíncrona con progreso | Pantallas, Controlador de búsqueda, Modelo de búsqueda | `PantallaBusqueda`, `ControladorBusqueda`, `ModeloBusqueda` | `web/src/pantallas/PantallaBusqueda.jsx`, `web/src/controladores/ControladorBusqueda.js`, `web/src/modelos/ModeloBusqueda.js` | CP-01, CP-02, CP-45 a CP-47 |
 | `HU08` · CA-02 · tabla con hit, score, E-value, % identidad y % cobertura | Ejecución y persistencia, Adaptador BLAST+, Controladores, Modelo de resultados, Cliente del Backend | `ControladorEjecucion`, `Busqueda`, `Alineamiento`, `AdaptadorBlastCli`, `ModeloResultados`, `ClienteBackend` | `backend/ejecucion/*.py`, `backend/adaptador_blast/adaptador_blast_cli.py`, `backend/controladores/rutas.py`, `web/src/modelos/ModeloResultados.js`, `web/src/cliente/ClienteBackend.js` | CP-03 a CP-08, CP-16, CP-21, CP-49, CP-54, CP-55, CP-59 |
 | `HU08` · CA-03 · persistencia en el historial antes de mostrar | Ejecución y persistencia, Acceso a datos | `ControladorEjecucion`, `Busqueda`, `RepositorioHistorial`, `RepositorioHistorialSqlite`, `ConexionBD` | `backend/ejecucion/controlador_ejecucion.py`, `backend/acceso_datos/*.py`, `backend/acceso_datos/esquema.sql` | CP-08 a CP-12, CP-43, CP-58 |
+| `HU08` · CA-04 · alineamiento base a base de cada hit | Adaptador BLAST+, Ejecución y persistencia, Pantallas | `AdaptadorBlastCli` (`_leer_hit`, `_orientar`), `Alineamiento` (`dividir_en_bloques`, `_Coordenadas`), `PantallaBusqueda` (`mostrar_alineamiento`) | `backend/adaptador_blast/adaptador_blast_cli.py`, `backend/ejecucion/alineamiento.py`, `web/src/pantallas/PantallaBusqueda.jsx` | CP-60 a CP-65, CP-67 |
 | `CU004` · garantía mínima (R4): si BLAST+ falla, sin tabla y sin guardar | Adaptador BLAST+, Ejecución y persistencia, Controladores, Controlador y Modelo de búsqueda | `AdaptadorBlastCli`, `ErrorBlast`, `ControladorEjecucion`, `ClienteBackend`, `ControladorBusqueda`, `ModeloBusqueda` | `backend/adaptador_blast/*.py`, `backend/controladores/rutas.py`, `web/src/cliente/ClienteBackend.js`, `web/src/controladores/ControladorBusqueda.js` | CP-13 a CP-15, CP-22 a CP-25, CP-46, CP-50, CP-56 |
 
 ### 8.2 Escenario → táctica → decisión → elemento C4 → clases → pruebas

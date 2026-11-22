@@ -135,7 +135,7 @@ Lo implementado es la historia `HU08_CU004_B · Ejecutar la búsqueda validada y
 ### 3.1 Requisitos
 
 * Python 3.10 o superior.
-* Node.js 18 o superior, con npm.
+* Node.js 22.12 o superior, con npm. Lo pide Vitest, la herramienta de pruebas de la interfaz. Para ver la versión: `node --version`. Si es más vieja, se puede instalar una nueva con [nvm](https://github.com/nvm-sh/nvm): `nvm install 22`.
 * BLAST+ (opcional). Sin BLAST+, el sistema usa un BLAST+ simulado. Para usar el real: `sudo apt install ncbi-blast+`, o la instalación que ya tengan.
 
 ### 3.2 Instalación (una sola vez)
@@ -169,7 +169,7 @@ LOCALBLAST_BLAST=real uvicorn backend.arranque:app --app-dir src --port 8000
 
 Abrir <http://localhost:8000>.
 
-* **Camino principal:** presionar *Ejecutar búsqueda*. Mientras corre se puede pasar a *Cómo leer los resultados* y volver; la ejecución no se interrumpe.
+* **Camino principal:** presionar *Ejecutar búsqueda*. Mientras corre se puede pasar a *Cómo leer los resultados* y volver; la ejecución no se interrumpe. Con los resultados a la vista, un clic en una fila despliega su alineamiento base a base, y otro clic lo pliega.
 * **Camino de error:** abrir <http://localhost:8000/?ejemplo=base-inexistente>. BLAST+ no encuentra la base, se muestra su mensaje literal, no aparece ninguna tabla y no se guarda nada.
 
 El historial queda en `datos/historial.sqlite3`. Para consultarlo: `sqlite3 datos/historial.sqlite3 "SELECT fecha, variante, base_datos FROM busqueda;"`.
@@ -315,7 +315,7 @@ npm test                                    # todas las pruebas
 npm run test:cobertura                      # con el reporte de cobertura
 ```
 
-Las dos pruebas de `tests/backend/test_blast_real.py` usan el BLAST+ instalado en la máquina. Si `blastp` no está en el `PATH`, o no se creó la base de demostración con `bash scripts/crear_base_demo.sh`, se omiten (aparecen como *skipped*) y el resto pasa igual.
+Las tres pruebas de `tests/backend/test_blast_real.py` usan el BLAST+ instalado en la máquina. Si `blastp` no está en el `PATH`, o no se creó la base de demostración con `bash scripts/crear_base_demo.sh`, se omiten (aparecen como *skipped*) y el resto pasa igual.
 
 ---
 

@@ -7,7 +7,10 @@ from backend.adaptador_blast.adaptador_blast import ErrorBlast
 from backend.ejecucion.controlador_ejecucion import ControladorEjecucion
 from conftest import FECHA_FIJA, AdaptadorDoble, crear_hit
 
-COLUMNAS = {"id_hit", "descripcion", "score", "evalue", "porcentaje_identidad", "porcentaje_cobertura"}
+COLUMNAS = {
+    "id_hit", "descripcion", "score", "evalue", "porcentaje_identidad", "porcentaje_cobertura",
+    "alineamiento",
+}
 
 
 def test_devuelve_una_fila_por_hit_con_las_columnas_de_la_tabla(armar_controlador, configuracion):
@@ -86,3 +89,19 @@ def test_invoca_a_blast_con_la_configuracion_recibida(armar_controlador, configu
         "blastp", configuracion["secuencia"], configuracion["base_datos"], True,
         configuracion["parametros"],
     )]
+
+
+def test_cada_fila_trae_su_alineamiento_base_a_base(armar_controlador, configuracion):
+    """CP-65 · Caja negra · CA-04: cada fila trae las coordenadas y los bloques de su alineamiento."""
+    hit = crear_hit(query_desde=5, query_hasta=12, hit_desde=30, hit_hasta=37)
+
+    (fila,) = armar_controlador(AdaptadorDoble([hit])).ejecutar_busqueda(configuracion)
+
+    assert fila["alineamiento"] == {
+        "query_desde": 5, "query_hasta": 12, "hit_desde": 30, "hit_hasta": 37,
+        "bloques": [{
+            "query_desde": 5, "query": "MKTAYIAK", "query_hasta": 12,
+            "coincidencias": "MKTAYI+K",
+            "hit_desde": 30, "hit": "MKTAYIVK", "hit_hasta": 37,
+        }],
+    }

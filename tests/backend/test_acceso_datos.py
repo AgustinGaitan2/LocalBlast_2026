@@ -47,6 +47,9 @@ def test_guarda_la_busqueda_y_sus_alineamientos_en_sqlite(tmp_path):
     assert consultar(ruta, "SELECT orden, id_hit, evalue, identidades FROM alineamiento ORDER BY orden") == [
         (1, "h1", 0.0, 419), (2, "h2", 3e-50, 300)
     ]
+    assert consultar(ruta, "SELECT query_alineada, linea_coincidencias, hit_alineado FROM alineamiento") == [
+        ("MKTAYIAK", "MKTAYI+K", "MKTAYIVK")
+    ] * 2
 
 
 def test_guarda_una_busqueda_sin_alineamientos(tmp_path):
@@ -72,3 +75,28 @@ def test_si_una_sentencia_falla_no_se_escribe_nada(tmp_path):
     with pytest.raises(sqlite3.IntegrityError):
         conexion.ejecutar_transaccion(registro)
     assert consultar(ruta, "SELECT COUNT(*) FROM busqueda") == [(0,)]
+
+
+ESQUEMA_ANTERIOR = """
+CREATE TABLE busqueda (id TEXT PRIMARY KEY, fecha TEXT NOT NULL, variante TEXT NOT NULL,
+    modo TEXT NOT NULL, base_datos TEXT NOT NULL, secuencia TEXT NOT NULL, parametros TEXT NOT NULL);
+CREATE TABLE alineamiento (busqueda_id TEXT NOT NULL REFERENCES busqueda (id), orden INTEGER NOT NULL,
+    id_hit TEXT NOT NULL, descripcion TEXT NOT NULL, score REAL NOT NULL, evalue REAL NOT NULL,
+    identidades INTEGER NOT NULL, longitud_alineamiento INTEGER NOT NULL, query_desde INTEGER NOT NULL,
+    query_hasta INTEGER NOT NULL, PRIMARY KEY (busqueda_id, orden));
+INSERT INTO busqueda VALUES ('vieja', '2026-11-21', 'blastp', 'local', 'x', 'q', '{}');
+INSERT INTO alineamiento VALUES ('vieja', 1, 'h0', 'd', 1.0, 0.1, 1, 1, 1, 1);
+"""
+
+
+def test_un_historial_de_la_version_anterior_se_actualiza_sin_perder_datos(tmp_path):
+    """CP-66 · Caja blanca, ConexionBD._agregar_columnas_faltantes: agrega columnas y conserva lo guardado."""
+    ruta = tmp_path / "historial.sqlite3"
+    with closing(sqlite3.connect(ruta)) as conexion:
+        conexion.executescript(ESQUEMA_ANTERIOR)
+
+    RepositorioHistorialSqlite(ConexionBD(ruta)).guardar(crear_busqueda_con([crear_hit(id_hit="nuevo")]))
+
+    assert consultar(ruta, "SELECT id_hit, query_alineada FROM alineamiento ORDER BY id_hit") == [
+        ("h0", ""), ("nuevo", "MKTAYIAK")
+    ]

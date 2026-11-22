@@ -28,16 +28,22 @@ classDiagram
   class Alineamiento {
     descripcion : str
     evalue : float
+    hit_alineado : str
+    hit_desde : int
+    hit_hasta : int
     id_hit : str
     identidades : int
+    linea_coincidencias : str
     longitud_alineamiento : int
     longitud_query : int
+    query_alineada : str
     query_desde : int
     query_hasta : int
     score : float
     \_\_init\_\_(hit: Hit, longitud_query: int) None
     calcular_porcentaje_cobertura() float
     calcular_porcentaje_identidad() float
+    dividir_en_bloques(ancho: int) list[dict]
   }
   class BlastSimulado {
     _campo_nuevo : bool
@@ -67,6 +73,7 @@ classDiagram
     _ruta : Path
     \_\_init\_\_(ruta: Path, limite_espera_segundos: float) None
     _abrir_conexion() sqlite3.Connection
+    _agregar_columnas_faltantes(conexion: sqlite3.Connection) None
     ejecutar_transaccion(registro: list[Sentencia]) None
   }
   class ControladorEjecucion {
@@ -81,9 +88,14 @@ classDiagram
   class Hit {
     descripcion : str
     evalue : float
+    hit_alineado : str
+    hit_desde : int
+    hit_hasta : int
     id_hit : str
     identidades : int
+    linea_coincidencias : str
     longitud_alineamiento : int
+    query_alineada : str
     query_desde : int
     query_hasta : int
     score : float
@@ -116,6 +128,13 @@ classDiagram
     parametros : dict[str, int | float | str]
     secuencia : str
     variante : Literal['blastn', 'blastp', 'blastx', 'tblastn', 'tblastx']
+  }
+  class _Coordenadas {
+    _paso
+    _posicion : int
+    _sentido : int
+    \_\_init\_\_(desde: int, hasta: int, alineada: str) None
+    avanzar(tramo: str) tuple[int, int]
   }
   RepositorioHistorialEnMemoria --|> RepositorioHistorial
   RepositorioHistorialSqlite --|> RepositorioHistorial

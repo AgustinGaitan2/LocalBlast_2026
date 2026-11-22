@@ -175,6 +175,16 @@ class AdaptadorBlastCli(AdaptadorBlast):
         if identificador.startswith(PREFIJO_ID_ORDINAL):
             # Base sin -parse_seqids: el identificador real es la primera palabra de la definición.
             identificador, _, descripcion = descripcion.partition(" ")
+        query_desde, query_hasta = _orientar(
+            int(_leer_campo_obligatorio(hsp, "Hsp_query-from")),
+            int(_leer_campo_obligatorio(hsp, "Hsp_query-to")),
+            int(hsp.findtext("Hsp_query-frame") or 0),
+        )
+        hit_desde, hit_hasta = _orientar(
+            int(_leer_campo_obligatorio(hsp, "Hsp_hit-from")),
+            int(_leer_campo_obligatorio(hsp, "Hsp_hit-to")),
+            int(hsp.findtext("Hsp_hit-frame") or 0),
+        )
         return Hit(
             id_hit=identificador,
             descripcion=descripcion,
@@ -182,9 +192,21 @@ class AdaptadorBlastCli(AdaptadorBlast):
             evalue=float(_leer_campo_obligatorio(hsp, "Hsp_evalue")),
             identidades=int(_leer_campo_obligatorio(hsp, "Hsp_identity")),
             longitud_alineamiento=int(_leer_campo_obligatorio(hsp, "Hsp_align-len")),
-            query_desde=int(_leer_campo_obligatorio(hsp, "Hsp_query-from")),
-            query_hasta=int(_leer_campo_obligatorio(hsp, "Hsp_query-to")),
+            query_desde=query_desde,
+            query_hasta=query_hasta,
+            hit_desde=hit_desde,
+            hit_hasta=hit_hasta,
+            query_alineada=_leer_campo_obligatorio(hsp, "Hsp_qseq"),
+            linea_coincidencias=_leer_campo_obligatorio(hsp, "Hsp_midline"),
+            hit_alineado=_leer_campo_obligatorio(hsp, "Hsp_hseq"),
         )
+
+
+def _orientar(desde: int, hasta: int, marco: int) -> tuple[int, int]:
+    """Ordena las coordenadas según la hebra: en un marco negativo van de mayor a menor."""
+    if marco < 0:
+        return max(desde, hasta), min(desde, hasta)
+    return desde, hasta
 
 
 def _leer_campo_obligatorio(elemento: ET.Element, nombre: str) -> str:

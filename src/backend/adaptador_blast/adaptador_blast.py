@@ -24,6 +24,11 @@ class Hit(TypedDict):
     longitud_alineamiento: int
     query_desde: int
     query_hasta: int
+    hit_desde: int
+    hit_hasta: int
+    query_alineada: str
+    linea_coincidencias: str
+    hit_alineado: str
 
 
 class AdaptadorBlast(ABC):

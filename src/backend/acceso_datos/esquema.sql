@@ -24,5 +24,10 @@ CREATE TABLE IF NOT EXISTS alineamiento (
     longitud_alineamiento  INTEGER NOT NULL,
     query_desde            INTEGER NOT NULL,
     query_hasta            INTEGER NOT NULL,
+    hit_desde              INTEGER NOT NULL DEFAULT 0,
+    hit_hasta              INTEGER NOT NULL DEFAULT 0,
+    query_alineada         TEXT    NOT NULL DEFAULT '',   -- alineamiento base a base (CA-04)
+    linea_coincidencias    TEXT    NOT NULL DEFAULT '',
+    hit_alineado           TEXT    NOT NULL DEFAULT '',
     PRIMARY KEY (busqueda_id, orden)
 );

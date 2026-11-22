@@ -51,7 +51,7 @@ class Busqueda:
         self._resultados_registrados = True
 
     def armar_tabla_resultados(self) -> list[dict]:
-        """Arma las filas de la tabla de resultados, una por alineamiento."""
+        """Arma las filas de la tabla de resultados, una por alineamiento, con su detalle base a base."""
         return [
             {
                 "id_hit": alineamiento.id_hit,
@@ -60,6 +60,13 @@ class Busqueda:
                 "evalue": alineamiento.evalue,
                 "porcentaje_identidad": alineamiento.calcular_porcentaje_identidad(),
                 "porcentaje_cobertura": alineamiento.calcular_porcentaje_cobertura(),
+                "alineamiento": {
+                    "query_desde": alineamiento.query_desde,
+                    "query_hasta": alineamiento.query_hasta,
+                    "hit_desde": alineamiento.hit_desde,
+                    "hit_hasta": alineamiento.hit_hasta,
+                    "bloques": alineamiento.dividir_en_bloques(),
+                },
             }
             for alineamiento in self._alineamientos
         ]

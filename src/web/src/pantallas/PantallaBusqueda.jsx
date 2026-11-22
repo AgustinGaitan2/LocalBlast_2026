@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { Fragment, useEffect, useState } from 'react'
 import { Estado } from '../modelos/ModeloBusqueda.js'
 import {
   formatearDuracion,
@@ -261,10 +261,23 @@ const COLUMNAS = [
   },
 ]
 
-/** Tabla con las columnas que exige CA-02: hit, score, E-value, % identidad y % cobertura. */
+/**
+ * Tabla con las columnas que exige CA-02. Al seleccionar una fila se despliega el
+ * alineamiento base a base de ese hit (CA-04); qué filas están abiertas es estado de la Vista.
+ */
 function TablaResultados({ filas }) {
+  const [abiertas, setAbiertas] = useState(() => new Set())
+  /** Despliega el alineamiento de la fila seleccionada, o lo pliega si ya estaba abierto. */
+  const seleccionar_fila = (indice) =>
+    setAbiertas((anteriores) => {
+      const nuevas = new Set(anteriores)
+      if (!nuevas.delete(indice)) nuevas.add(indice)
+      return nuevas
+    })
+
   return (
     <div className="envoltorio-tabla">
+      <p className="indicacion-tabla">Seleccioná una fila para ver su alineamiento base a base.</p>
       <table className="tabla">
         <thead>
           <tr>
@@ -277,22 +290,84 @@ function TablaResultados({ filas }) {
           </tr>
         </thead>
         <tbody>
-          {filas.map((fila, indice) => (
-            <tr key={`${fila.id_hit}-${indice}`}>
-              <td className="mono">{fila.id_hit}</td>
-              <td className="descripcion">{fila.descripcion}</td>
-              <td className="numerica mono">{formatearScore(fila.score)}</td>
-              <td className="numerica mono">{formatearEvalue(fila.evalue)}</td>
-              <td className="numerica">
-                <Porcentaje valor={fila.porcentaje_identidad} />
-              </td>
-              <td className="numerica">
-                <Porcentaje valor={fila.porcentaje_cobertura} />
-              </td>
-            </tr>
-          ))}
+          {filas.map((fila, indice) => {
+            const abierta = abiertas.has(indice)
+            const idDetalle = `alineamiento-${indice}`
+            return (
+              <Fragment key={`${fila.id_hit}-${indice}`}>
+                <tr className={abierta ? 'fila-hit abierta' : 'fila-hit'} onClick={() => seleccionar_fila(indice)}>
+                  <td className="mono">
+                    <button
+                      className="desplegar"
+                      aria-expanded={abierta}
+                      aria-controls={idDetalle}
+                      aria-label={`${abierta ? 'Ocultar' : 'Ver'} el alineamiento de ${fila.id_hit}`}
+                      onClick={(evento) => {
+                        evento.stopPropagation()
+                        seleccionar_fila(indice)
+                      }}
+                    >
+                      {abierta ? '▾' : '▸'}
+                    </button>
+                    {fila.id_hit}
+                  </td>
+                  <td className="descripcion">{fila.descripcion}</td>
+                  <td className="numerica mono">{formatearScore(fila.score)}</td>
+                  <td className="numerica mono">{formatearEvalue(fila.evalue)}</td>
+                  <td className="numerica">
+                    <Porcentaje valor={fila.porcentaje_identidad} />
+                  </td>
+                  <td className="numerica">
+                    <Porcentaje valor={fila.porcentaje_cobertura} />
+                  </td>
+                </tr>
+                {abierta && (
+                  <tr className="fila-detalle" id={idDetalle}>
+                    <td colSpan={COLUMNAS.length}>
+                      {mostrar_alineamiento(fila)}
+                    </td>
+                  </tr>
+                )}
+              </Fragment>
+            )
+          })}
         </tbody>
       </table>
+    </div>
+  )
+}
+
+/** Muestra el alineamiento base a base de un hit en bloques, con las coordenadas de cada línea (CA-04). */
+function mostrar_alineamiento(fila) {
+  const { alineamiento } = fila
+  const ancho = Math.max(
+    ...alineamiento.bloques.flatMap((bloque) => [bloque.query_desde, bloque.hit_desde]),
+  ).toString().length
+  const etiqueta = (texto, numero) => `${texto.padEnd(6)}${String(numero).padStart(ancho)}  `
+  const sangria = ' '.repeat(6 + ancho + 2)
+  return (
+    <div className="detalle-alineamiento">
+      <div className="cabecera-detalle">
+        <strong>Alineamiento de {fila.id_hit}</strong>
+        <span>
+          Query {alineamiento.query_desde}–{alineamiento.query_hasta} · Hit {alineamiento.hit_desde}–
+          {alineamiento.hit_hasta} · {formatearPorcentaje(fila.porcentaje_identidad)} de identidad
+        </span>
+      </div>
+      <pre className="bloques" aria-label={`Alineamiento base a base de ${fila.id_hit}`}>
+        {alineamiento.bloques
+          .map(
+            (bloque) =>
+              `${etiqueta('Query', bloque.query_desde)}${bloque.query}  ${bloque.query_hasta}\n` +
+              `${sangria}${bloque.coincidencias}\n` +
+              `${etiqueta('Hit', bloque.hit_desde)}${bloque.hit}  ${bloque.hit_hasta}`,
+          )
+          .join('\n\n')}
+      </pre>
+      <p className="leyenda-detalle">
+        En la línea del medio, una letra o <code>|</code> indica una posición idéntica, <code>+</code> una
+        sustitución similar y un espacio una diferencia; <code>-</code> es un hueco (gap).
+      </p>
     </div>
   )
 }

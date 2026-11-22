@@ -200,7 +200,7 @@ Para el TP1 se detallan las HU de **todos los slices identificados en los casos 
 - **Realiza:** RF-08, RF-09, RF-10
 
 > **Como** investigador/a,
-> **quiero** que el sistema invoque a BLAST+ en segundo plano sobre mi búsqueda validada, con indicador de progreso y opción de cancelar, y que al terminar me muestre los alineamientos en una tabla y guarde automáticamente la búsqueda en el historial,
+> **quiero** que el sistema invoque a BLAST+ en segundo plano sobre mi búsqueda validada, con indicador de progreso y opción de cancelar, y que al terminar me muestre los alineamientos en una tabla, me deje ver cada alineamiento base a base y guarde automáticamente la búsqueda en el historial,
 > **para** poder seguir trabajando en la aplicación mientras la búsqueda corre, ver los resultados apenas estén listos y no perder la búsqueda aunque no llegue a refinarla ni descargarla en esta sesión.
 
 **Criterios de aceptación (Given-When-Then)**
@@ -221,6 +221,13 @@ Para el TP1 se detallan las HU de **todos los slices identificados en los casos 
   - **Then** registra en el historial (D2), antes de presentar la tabla, una entrada con los parámetros pre-búsqueda, la base de datos usada, el timestamp y el conjunto **completo** de resultados crudos que devolvió BLAST+ (antes de cualquier filtro post-búsqueda) — sin que el investigador tenga que ejercer `CU005` ni `CU006` para que la persistencia ocurra.
 
 > **Precisión de CA-03.** En su primera versión el criterio registraba la búsqueda "cuando el sistema termina de mostrar" la tabla. Al hacer el diseño detallado de esta HU se invirtió el orden (primero se guarda, después se muestra) para cumplir la garantía mínima de `CU004`: si la tabla se muestra, la entrada en D2 ya existe. Ver [`diseno-detallado.md`](../design/diseno-detallado.md#31-enunciado-y-criterios-de-aceptación).
+
+- **CA-04.** Alineamiento base a base de cada hit:
+  - **Given** la tabla de resultados de una búsqueda que terminó exitosamente,
+  - **When** el investigador selecciona una fila,
+  - **Then** se despliega debajo de esa fila el alineamiento del hit base a base (el tramo de la query, la línea de coincidencias y el tramo del hit, con sus coordenadas), y al volver a seleccionarla se pliega.
+
+> **Agregado de CA-04.** Surgió al probar la primera versión implementada: la tabla mostraba los porcentajes, pero no dejaba ver qué bases o residuos coincidían. El alineamiento es parte del conjunto crudo que devuelve BLAST+, así que también queda guardado en el historial (CA-03).
 
 ---
 

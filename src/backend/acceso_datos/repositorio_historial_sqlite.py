@@ -20,8 +20,10 @@ INSERTAR_BUSQUEDA = """
 """
 INSERTAR_ALINEAMIENTO = """
     INSERT INTO alineamiento (busqueda_id, orden, id_hit, descripcion, score, evalue,
-                              identidades, longitud_alineamiento, query_desde, query_hasta)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                              identidades, longitud_alineamiento, query_desde, query_hasta,
+                              hit_desde, hit_hasta, query_alineada, linea_coincidencias,
+                              hit_alineado)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 """
 
 
@@ -61,6 +63,11 @@ class RepositorioHistorialSqlite(RepositorioHistorial):
                     alineamiento.longitud_alineamiento,
                     alineamiento.query_desde,
                     alineamiento.query_hasta,
+                    alineamiento.hit_desde,
+                    alineamiento.hit_hasta,
+                    alineamiento.query_alineada,
+                    alineamiento.linea_coincidencias,
+                    alineamiento.hit_alineado,
                 ),
             )
             for orden, alineamiento in enumerate(busqueda.alineamientos, start=1)
