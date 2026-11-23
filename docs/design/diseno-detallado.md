@@ -216,14 +216,19 @@ classDiagram
 
 ### 3.3 Análisis tridimensional
 
-| Elemento | Funcionalidad (qué hace) | Estructura (con qué se hace) | Calidad (qué propiedad cumple) |
-|---|---|---|---|
-| **CA-01** | Lanzar la búsqueda sin bloquear la interfaz y mostrar un indicador de progreso hasta que llegue la respuesta | `PantallaBusqueda` (delega y muestra el estado de los Modelos); `ControladorBusqueda` (marca la búsqueda en ejecución en `ModeloBusqueda` y pide la ejecución a `ClienteBackend` de forma asíncrona); `ControladorEjecucion` | La interfaz sigue navegable mientras BLAST+ corre, porque nadie en el cliente se queda bloqueado esperando la respuesta |
-| **CA-02** | Al terminar BLAST+, mostrar la tabla con hit, score, E-value, % identidad y % cobertura | `AdaptadorBlast` (invoca y lee la salida); `Busqueda` y `Alineamiento`, que calcula sus porcentajes; en el cliente, `ControladorBusqueda` carga las filas en `ModeloResultados` y `PantallaBusqueda` las dibuja al observar el cambio | `EC-02`: si la salida trae campos nuevos, la tabla igual sale con los campos obligatorios intactos |
-| **CA-03** | Guardar en el historial la búsqueda con parámetros, base, timestamp y todos los alineamientos crudos | `RepositorioHistorial` (arma el registro a partir de `Busqueda`) y `ConexionBD` (lo escribe en la base en una transacción) | Nunca se muestra una tabla sin su entrada en el historial: primero se guarda y después se devuelve la tabla |
-| **CA-04** | Desplegar el alineamiento base a base de un hit al seleccionar su fila | `AdaptadorBlast` (lee las tres líneas del alineamiento y orienta las coordenadas según la hebra); `Alineamiento` (lo divide en bloques con sus coordenadas); `PantallaBusqueda` (lo despliega y lo pliega) | Las coordenadas de cada bloque coinciden con las que imprime BLAST+, también en la hebra inversa y en las búsquedas traducidas |
-| **`EC-01`** · Concurrencia | Hasta cinco investigadores ejecutan a la vez | Cada solicitud se atiende en su propio hilo del servidor; `AdaptadorBlast` lanza un subproceso propio por búsqueda | **Cero cruces de resultados**: los resultados vuelven por la misma llamada que los pidió, sin estado compartido entre búsquedas |
-| **`EC-02`** · Cambio de versión de BLAST+ | BLAST+ devuelve campos que el sistema no conoce | `AdaptadorBlast`, que es el único que conoce el formato de la salida | El 100 % de las salidas "casi conocidas" conserva los campos obligatorios y deja una advertencia en el log |
+| Dimensión | Elemento | Detalle |
+|---|---|---|
+| Funcionalidad | CA-01 | Al presionar "Ejecutar búsqueda", invocar a BLAST+ en segundo plano y mostrar un indicador de progreso, sin bloquear la interfaz: el investigador puede seguir navegando mientras la búsqueda corre |
+| Funcionalidad | CA-02 | Si BLAST+ termina bien, mostrar la tabla de alineamientos con identificador del hit, score, E-value, % identidad y % cobertura |
+| Funcionalidad | CA-03 | Antes de mostrar la tabla, guardar en el historial la búsqueda con sus parámetros, la base usada, el timestamp y el conjunto completo de alineamientos crudos, sin filtrar |
+| Funcionalidad | CA-04 | Al seleccionar una fila, desplegar el alineamiento del hit base a base (query, coincidencias y hit, con sus coordenadas); al volver a seleccionarla, plegarlo |
+| Estructura | Frontera | `PantallaBusqueda` (hacia el investigador), `AdaptadorBlast` (hacia BLAST+) y `ConexionBD` (hacia la base de datos del historial) |
+| Estructura | Control | En la Aplicación Web, `ControladorBusqueda` y `ClienteBackend`; en el Backend, `ControladorEjecucion` y `RepositorioHistorial` |
+| Estructura | Dominio | `Busqueda` (sabe crear un `Alineamiento` por cada hit, sin descartar ninguno) y `Alineamiento` (sabe calcular sus porcentajes y dividirse en bloques con sus coordenadas); en el cliente, `ModeloBusqueda` (configuración y estado de la ejecución) y `ModeloResultados` (filas de la tabla) |
+| Calidad | `EC-01` | Hasta cinco búsquedas ejecutadas a la vez: cada investigador recibe solo sus propios resultados, con cero cruces |
+| Calidad | `EC-02` | Un cambio menor de versión de BLAST+ agrega campos que el sistema no conoce: los campos obligatorios llegan intactos y queda una advertencia en el log |
+
+La calidad condiciona la estructura: por `EC-01`, `AdaptadorBlast` lanza un subproceso propio por búsqueda y no guarda estado entre búsquedas (`DA-04`); por `EC-02`, `AdaptadorBlast` es el único que conoce el formato de la salida de BLAST+ (`DA-03`).
 
 Los escenarios de **tolerancia a fallos** (rate limit y timeout de NCBI) describen el error del modo remoto, que es `HU10_CU004_E1`. Los de **confidencialidad** dependen de la identificación del investigador, que queda afuera de esta HU. Los de **operabilidad** alcanzan a la configuración (`HU05`) y al filtrado (`HU11`).
 

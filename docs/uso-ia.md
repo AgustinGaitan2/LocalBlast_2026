@@ -519,7 +519,12 @@ Este documento registra el uso crítico de asistentes de IA generativa durante e
   - La primera versión de los datos de demostración tenía acentos en los encabezados FASTA, y `makeblastdb` los rechaza (solo acepta ASCII). Se regeneraron sin acentos.
   - No se pudo descargar una proteína real de UniProt desde el entorno de la IA, por eso la query de demostración es sintética. Se puede reemplazar por una real editando `src/web/src/busquedas-validadas.json`.
   - El globo de ayuda de la primera columna quedaba cortado por el borde de la tabla. Se detectó en las capturas y se corrigió.
-- **Pendiente de revisión del grupo:** completar qué aceptamos, qué modificamos y qué descartamos después de revisar el código, en particular las decisiones I1 a I9 de la sección 6.3 del diseño detallado.
+- **Qué aceptamos:**
+  - Una carpeta por componente C4 en el Backend, con las clases y las operaciones con los mismos nombres que en las secuencias. Así, en la defensa se puede ir del diagrama al archivo sin traducir nada.
+  - Las decisiones I1 a I9 de la sección 6.3 del diseño detallado. Las revisamos una por una contra el código. Las que más discutimos fueron I3 (tomar solo el primer HSP de cada hit, porque la tabla muestra una fila por hit) e I7 (SQLite en modo WAL, para que varias búsquedas puedan escribir a la vez sin bloquearse).
+  - Que el BLAST+ simulado reemplace al programa y no al adaptador (D5). Así la lectura del XML se ejecuta igual con y sin BLAST+ instalado, y `EC-02` se puede verificar en cualquier máquina.
+- **Qué modificamos:** los datos de demostración, regenerados sin acentos en los encabezados FASTA, y la posición del globo de ayuda de la primera columna (ver los errores detectados).
+- **Qué descartamos:** agregar interfaces para `ConexionBD` y `Busqueda`. Cada una tiene una sola implementación posible, así que una interfaz sería un nivel más de indirección sin ningún uso (D1).
 
 ## Entrada 27 — Pruebas unitarias de `HU08_CU004_B`
 
@@ -534,7 +539,14 @@ Este documento registra el uso crítico de asistentes de IA generativa durante e
   - **Caminos sin prueba con 100 % de ramas cubiertas.** Al armar la tabla de complejidad aparecieron dos caminos independientes sin prueba (secuencia vacía en `longitud_query` y simulado sin carpeta de trabajo). La cobertura de ramas no los marcaba. Se agregaron.
   - **Conexiones a SQLite sin cerrar en las pruebas.** `with sqlite3.connect(...)` confirma la transacción pero no cierra la conexión; se usó `closing`.
   - **Vitest no leía `tests/web`** por estar fuera de la carpeta de la Aplicación Web. Se habilitó solo esa carpeta en la configuración de Vite.
-- **Pendiente de revisión del grupo:** completar qué aceptamos, qué modificamos y qué descartamos después de revisar las pruebas y la tabla de casos.
+- **Qué aceptamos:**
+  - La tabla de casos `CP-01` a `CP-59`, después de comprobar que cada criterio de aceptación y cada escenario llega al menos a un caso.
+  - La prueba de `EC-01` con una barrera que obliga a que las cinco búsquedas estén en curso a la vez. Sin la barrera, las búsquedas podían terminar una detrás de otra y la prueba no habría verificado la concurrencia.
+  - Que las pruebas de integración con BLAST+ real se omitan cuando no está instalado, para que la suite pase desde cero en cualquier máquina.
+- **Qué modificamos:** revisamos a mano la corrección de `CP-04` (ahora el alineamiento mide 300 sobre una query de 420) y los dos casos nuevos de `CP-36` y `CP-39`. Volvimos a correr el error introducido en R1 para confirmar que ahora la prueba falla.
+- **Qué descartamos:**
+  - Medir la cobertura de la Vista y probar a través de la interfaz gráfica: la consigna pide no hacerlo, y la Vista no tiene reglas del negocio.
+  - Una prueba que solo llamara a `obtener_hora_actual()` para llegar al 100 % de líneas. Habría subido el número sin verificar ningún comportamiento de la HU (sección 3.1 de `cobertura.md`).
 
 ## Entrada 28 — Modelo de clases, justificación, trazabilidad y revisión de nombres
 
@@ -547,7 +559,12 @@ Este documento registra el uso crítico de asistentes de IA generativa durante e
 - **Errores / imprecisiones detectadas:**
   - **`pyreverse` no mostraba las asociaciones de los controladores.** Los atributos inyectados no declaraban su tipo, así que la herramienta no podía saber a qué clase apuntaban. Se agregaron los tipos y el diagrama regenerado las mostró. Es la diferencia V1 de la validación.
   - **Nombres de sustantivo en operaciones que venían del diseño** (`porcentaje_identidad`, `tabla_resultados`, `configuracion`, `filas`) **y una clase con nombre de adjetivo** (`Observable`). Se renombraron en el código, en las pruebas y en los diagramas de secuencia, para que sigan coincidiendo.
-- **Pendiente de revisión del grupo:** revisar el diagrama de clases contra el código y completar qué aceptamos, qué modificamos y qué descartamos.
+- **Qué aceptamos:**
+  - El diagrama único de la sección 4, después de revisarlo contra el código clase por clase, y la validación V1 a V10.
+  - Los tres patrones (Adapter, Observer y Repository). Cada uno resuelve un problema concreto de la HU y se puede señalar en el diagrama.
+  - El renombrado de operaciones con verbos y de `Observable` a `ModeloObservable`, también en las secuencias, para que diagrama y código sigan diciendo lo mismo.
+- **Qué modificamos:** la inyección de dependencias por constructor quedó como una decisión de diseño (D6) y no en la tabla de patrones. Es una técnica, no uno de los patrones vistos en clase.
+- **Qué descartamos:** modelar como clases la ruta HTTP y `SolicitudEjecucion`. Son código del framework, sin lógica propia, y agregarlas al diagrama no aporta nada al diseño de la HU (V9).
 
 ## Entrada 29 — Alineamiento base a base (CA-04) y dependencias de prueba
 
@@ -563,7 +580,15 @@ Este documento registra el uso crítico de asistentes de IA generativa durante e
 - **Errores / imprecisiones detectadas:**
   - **Coordenadas en marco negativo.** La primera versión calculaba el sentido de las coordenadas solo a partir de sus valores. En `blastx` con marco negativo el XML las informa ascendentes y la hebra va en un campo aparte (`Hsp_query-frame`), así que un hit de 16 salía con las coordenadas al revés. Se corrigió en el adaptador (R9) y quedó una prueba (`CP-64`).
   - **Historial existente.** Agregar columnas a la tabla `alineamiento` habría roto el historial que ya teníamos creado. Se agregó la actualización automática del esquema (`CP-66`).
-- **Pendiente de revisión del grupo:** completar qué aceptamos, qué modificamos y qué descartamos.
+- **Qué aceptamos:**
+  - Pasar a Vitest 5. Las vulnerabilidades estaban solo en las herramientas de prueba, pero dejarlas habría ensuciado la instalación desde cero que pide el README. Anotamos en el README que hace falta Node 22.12 o superior.
+  - CA-04 como criterio nuevo de `HU08`, porque el alineamiento ya es parte del conjunto crudo que se guarda (CA-03).
+  - Que los bloques y sus coordenadas se calculen en `Alineamiento` y no en la Vista (D8). Son reglas de BLAST+ (huecos, hebra inversa, búsquedas traducidas) y en el dominio quedan probadas.
+  - Que qué filas están desplegadas sea estado de la Vista y no de un Modelo (I12), porque no cambia la búsqueda ni sus resultados.
+- **Qué modificamos:** no nos alcanzó con las pruebas unitarias para dar por buenas las coordenadas. Repetimos nosotros la comparación con la salida de texto de BLAST+ en los tres tipos de búsqueda antes de aceptar R9.
+- **Qué descartamos:**
+  - Borrar y volver a crear el historial para agregar las columnas nuevas. Preferimos la actualización automática (I11), aunque las búsquedas viejas queden sin el detalle base a base.
+  - Quedarnos en Vitest 3 y silenciar las advertencias de `npm`.
 
 ## Entrada 30 — Ejemplo de búsqueda remota en NCBI
 
@@ -574,8 +599,18 @@ Este documento registra el uso crítico de asistentes de IA generativa durante e
   - La secuencia no se escribió de memoria: se descargó de UniProt (P0DTC2) y el tramo se extrajo con un script.
   - El script controló el largo (223 residuos) y aminoácidos conocidos en sus posiciones (R319, N331, N343, K417, E484, N501, F541).
   - BLAST+ aceptó la secuencia y las opciones contra la base local.
-  - La búsqueda remota no se pudo probar desde el entorno de la IA, que no tiene acceso a NCBI. **Queda pendiente probarla en nuestra máquina.**
-- **Pendiente de revisión del grupo:** probar la búsqueda remota y completar qué aceptamos, qué modificamos y qué descartamos.
+  - La búsqueda remota no se pudo probar desde el entorno de la IA, que no tiene acceso a NCBI. La probamos nosotros, en nuestra máquina con BLAST+ real y conexión a internet: BLAST+ envió la búsqueda a NCBI y, al terminar, la tabla mostró los hits de SwissProt.
+- **Qué aceptamos:** la entrada `mi-prueba-ncbi` tal como quedó, y la explicación del README para reemplazar la secuencia por otra.
+- **Qué descartamos:** usar la spike completa. Con el dominio de unión al receptor alcanza para probar la conexión con NCBI, y la búsqueda remota tarda menos.
+
+## Entrada 31 — Formato del análisis tridimensional
+
+- **Herramienta usada:** Claude.
+- **Tarea concreta:** notamos que la tabla del análisis tridimensional (sección 3.3 del diseño detallado) no tenía la forma del ejemplo de la cátedra. Le pedimos a la IA que la corrigiera.
+- **Qué generó:** la tabla con las columnas *Dimensión · Elemento · Detalle* del ejemplo, en lugar de la matriz anterior (una fila por criterio con una columna por dimensión, que mezclaba las tres dimensiones en cada fila). Ahora las dimensiones quedan separadas: una fila de funcionalidad por criterio de aceptación (CA-01 a CA-04), tres filas de estructura (frontera, control y dominio, que coinciden con la robustez) y una fila de calidad por escenario (`EC-01` y `EC-02`). Se agregó una línea que muestra cómo la calidad condiciona la estructura (`DA-03` y `DA-04`).
+- **Errores / imprecisiones detectadas:** la versión anterior ponía como "calidad" de cada criterio propiedades que en realidad están en el propio criterio (que la interfaz siga navegable, que se guarde antes de mostrar). Se pasaron a la fila de funcionalidad de su criterio, y la calidad quedó solo con los escenarios.
+- **Qué aceptamos:** la tabla nueva y la línea que muestra cómo `EC-01` y `EC-02` condicionan la estructura. Comprobamos que las filas de estructura coincidan con los elementos de la robustez (3.4) y que cada entidad diga qué sabe hacer, para que no parezca anémica.
+- **Qué descartamos:** conservar la matriz anterior y agregar la tabla nueva al lado. Habría dos versiones del mismo análisis, y la matriz es justamente la que mezcla las dimensiones.
 
 ## Reflexión sobre el uso de IA
 
