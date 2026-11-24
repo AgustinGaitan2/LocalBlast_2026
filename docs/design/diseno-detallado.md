@@ -359,6 +359,8 @@ Las reglas del dominio (R1 a R5, R8 y R9) viven en el Backend. La pantalla no ap
 
 Hay dos diagramas: el camino principal y el camino de error. Ambos usan solo los participantes del diagrama de robustez. **Cada flecha sólida es una llamada a una operación de la clase que la recibe**: el texto de la flecha es el nombre de esa operación, que al implementar pasa al código con ese mismo nombre. Las flechas punteadas son respuestas. Las únicas excepciones son las flechas hacia BLAST+ y hacia la base de datos, que no son clases nuestras: su texto es la línea de comandos o la sentencia con que se las usa.
 
+**Línea de vida.** `Busqueda` y `Alineamiento` no existen al empezar: su línea de vida empieza en el mensaje que las crea (`create participant`), y en el camino de error nunca se crea ningún `Alineamiento`. Las dos secuencias marcan también su fin de vida con un mensaje «destroy»: los objetos viven lo que dura la solicitud. En el camino principal, `ControladorEjecucion` destruye la `Busqueda` cuando ya la guardó y armó la tabla, y la `Busqueda` destruye antes sus `Alineamiento` (composición). Lo que persiste en el historial son sus datos, no el objeto: una consulta posterior del historial crearía objetos nuevos a partir de la base. En el camino de error, el controlador destruye la `Busqueda` sin haberla guardado. «destroy» es la otra excepción a la regla de las flechas: no es una operación de la clase, sino el fin de vida del objeto, que cada lenguaje implementa a su manera (en Python, dejar de referenciarlo).
+
 **Cómo se redibuja la Vista.** Cuando `ControladorBusqueda` cambia un Modelo, la Vista se entera por suscripción (en React, el cambio de estado provoca que el componente se vuelva a dibujar) y lee el estado del Modelo, como fija `DA-07`. Como en la robustez no hay conexión de la pantalla con los Modelos, en las secuencias esa lectura se muestra como una nota seguida de lo que dibuja la pantalla (`mostrar_progreso`, `mostrar_resultados` o `mostrar_error`), y no como un mensaje. El Modelo nunca llama a la Vista: no la conoce.
 
 #### Secuencia 1 · Camino principal
@@ -373,13 +375,6 @@ sequenceDiagram
     participant MR as ModeloResultados
     participant CL as ClienteBackend
     participant CE as ControladorEjecucion
-    participant B as Busqueda
-    participant AB as AdaptadorBlast
-    participant BL as BLAST+
-    participant AL as Alineamiento
-    participant RH as RepositorioHistorial
-    participant CBD as ConexionBD
-    participant BD as Base de datos
 
     Inv->>UI: presionar_ejecutar()
     UI->>CB: ejecutar()
@@ -391,8 +386,11 @@ sequenceDiagram
     CB-)CL: ejecutar_busqueda(configuracion)
     Note over CB,CL: llamada asíncrona: la interfaz<br/>sigue navegable mientras espera (CA-01)
     CL->>CE: ejecutar_busqueda(configuracion)
+    create participant B as Busqueda
     CE->>B: Busqueda(configuracion, fecha)
+    participant AB as AdaptadorBlast
     CE->>AB: ejecutar(variante, secuencia, base_datos, remota, parametros)
+    participant BL as BLAST+
     AB->>BL: blastn/blastp/… -query … -db … -outfmt 5 [-remote] (subproceso propio, EC-01)
     BL-->>AB: salida XML
     AB->>AB: leer_salida(salida_xml)
@@ -402,11 +400,15 @@ sequenceDiagram
     AB-->>CE: hits
     CE->>B: registrar_resultados(hits)
     loop por cada hit
+        create participant AL as Alineamiento
         B->>AL: Alineamiento(hit, longitud_query)
     end
+    participant RH as RepositorioHistorial
     CE->>RH: guardar(busqueda)
     Note over RH: arma el registro: parámetros, base, fecha<br/>y todos los alineamientos crudos (CA-03)
+    participant CBD as ConexionBD
     RH->>CBD: ejecutar_transaccion(registro)
+    participant BD as Base de datos
     CBD->>BD: INSERT … (una sola transacción, R7)
     BD-->>CBD: confirmación
     CE->>B: armar_tabla_resultados()
@@ -416,6 +418,11 @@ sequenceDiagram
         B->>AL: dividir_en_bloques()
     end
     B-->>CE: filas
+    destroy AL
+    B-xAL: «destroy»
+    destroy B
+    CE-xB: «destroy»
+    Note over CE,AL: la búsqueda ya quedó en el historial: el objeto termina<br/>con la solicitud y se destruye con sus alineamientos (composición)
     CE-->>CL: filas
     CL-->>CB: filas
     CB->>MR: cargar(filas)
@@ -446,10 +453,6 @@ sequenceDiagram
     participant MB as ModeloBusqueda
     participant CL as ClienteBackend
     participant CE as ControladorEjecucion
-    participant B as Busqueda
-    participant AB as AdaptadorBlast
-    participant BL as BLAST+
-    participant RH as RepositorioHistorial
 
     Inv->>UI: presionar_ejecutar()
     UI->>CB: ejecutar()
@@ -460,11 +463,17 @@ sequenceDiagram
     UI->>UI: mostrar_progreso()
     CB-)CL: ejecutar_busqueda(configuracion)
     CL->>CE: ejecutar_busqueda(configuracion)
+    create participant B as Busqueda
     CE->>B: Busqueda(configuracion, fecha)
+    participant AB as AdaptadorBlast
     CE->>AB: ejecutar(variante, secuencia, base_datos, remota, parametros)
+    participant BL as BLAST+
     AB->>BL: blastn/blastp/… -query … -db … -outfmt 5 [-remote]
     BL-->>AB: código de salida distinto de 0 y mensaje de error
     AB-->>CE: ErrorBlast(mensaje)
+    destroy B
+    CE-xB: «destroy»
+    participant RH as RepositorioHistorial
     Note over CE,RH: el error corta el flujo: no se registran<br/>resultados ni se llama a guardar (R4)
     CE-->>CL: ErrorBlast(mensaje)
     CL-->>CB: ErrorBlast(mensaje)
@@ -758,7 +767,7 @@ Se recorrió el diagrama obtenido contra el diagrama de robustez (3.4) y las dos
 
 **Lo que se comprobó.**
 
-- **Clases:** cada participante de las secuencias es una clase (o una interfaz) del diagrama, y cada mensaje es una operación con el mismo nombre.
+- **Clases:** cada participante de las secuencias es una clase (o una interfaz) del diagrama, y cada mensaje es una operación con el mismo nombre, salvo los «destroy», que marcan el fin de vida de `Busqueda` y `Alineamiento` y no son operaciones (3.5).
 - **Reglas:** cada regla vive donde dice la robustez (3.4.1). `Alineamiento` calcula sus porcentajes (R1) y divide el alineamiento en bloques (R8), `Busqueda` crea el conjunto completo de alineamientos (R2), `ControladorEjecucion` guarda antes de devolver la tabla (R3), `AdaptadorBlastCli` detecta el error y los campos desconocidos y orienta las coordenadas (R4, R5 y R9), `ModeloBusqueda` guarda el estado (R6) y `ConexionBD` escribe todo o nada (R7).
 - **Clases que no son participantes directos:** las que no figuran en ninguna secuencia son implementaciones de un participante (V3 y V4), el mecanismo de observación (V5) o datos que viajan en un mensaje (`Hit`, `ResultadoComando`, `ErrorBlast`).
 - **Entidades no anémicas:** `Alineamiento` y `Busqueda` tienen comportamiento propio (cálculo de porcentajes, creación de alineamientos, armado de la tabla, control de integridad). `ControladorEjecucion` no tiene ningún `if` (complejidad 1, sección 7.3).
@@ -984,7 +993,7 @@ Se calcula para las operaciones que implementa la HU, como decisiones más uno. 
 | `Busqueda.__init__` | `or` (parámetros ausentes) | 2 | Con parámetros: CP-09 · sin parámetros: CP-35 |
 | `Busqueda.longitud_query` | Ciclo de líneas, `if` de encabezado, ciclo de suma | 4 | CP-36: multilínea, con espacios, sin encabezado y vacía |
 | `Busqueda.registrar_resultados` | `if` ya registrados, ciclo por hit | 3 | Ya registrados: CP-34 · con hits: CP-09 · sin hits: CP-08 |
-| `Busqueda.tabla_resultados` | Ciclo por alineamiento | 2 | Con alineamientos: CP-03 · sin: CP-08 |
+| `Busqueda.armar_tabla_resultados` | Ciclo por alineamiento | 2 | Con alineamientos: CP-03 · sin: CP-08 |
 | `Alineamiento.__init__` | `if` longitud del alineamiento, `if` longitud de la query | 3 | Válido: CP-04 · alineamiento 0: CP-06 · query 0: CP-06 |
 | `Alineamiento.dividir_en_bloques` | Ciclo por bloque | 2 | Con bloques: CP-60 · sin columnas: CP-60 |
 | `_Coordenadas.__init__` | Expresión condicional del sentido | 2 | Ascendente: CP-60 · descendente: CP-62 |
