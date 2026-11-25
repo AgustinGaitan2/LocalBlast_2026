@@ -4,7 +4,7 @@ Se configura con variables de entorno (todas opcionales):
 
     LOCALBLAST_BLAST               simulado (por defecto) | real
     LOCALBLAST_BLAST_DIR           carpeta de los ejecutables de BLAST+ (si no están en el PATH)
-    LOCALBLAST_LIMITE_SEGUNDOS     tiempo máximo de una ejecución de BLAST+ (por defecto 1800)
+    LOCALBLAST_LIMITE_SEGUNDOS     tiempo máximo de una ejecución de BLAST+ (por defecto, sin límite)
     LOCALBLAST_SIMULADO_DEMORA     segundos que tarda el BLAST+ simulado (por defecto 3)
     LOCALBLAST_SIMULADO_CAMPO_NUEVO  1 para que el simulado agregue un campo desconocido (EC-02)
     LOCALBLAST_PERSISTENCIA        sqlite (por defecto) | memoria
@@ -52,8 +52,18 @@ def crear_adaptador() -> AdaptadorBlast:
         ejecutor,
         directorio_blast=Path(directorio_blast) if directorio_blast else None,
         directorio_trabajo=RAIZ,  # las rutas relativas de las bases se resuelven desde la raíz
-        limite_segundos=float(os.environ.get("LOCALBLAST_LIMITE_SEGUNDOS", "1800")),
+        limite_segundos=leer_limite_segundos(),
     )
+
+
+def leer_limite_segundos() -> float | None:
+    """Lee el tiempo máximo de BLAST+; sin la variable no hay límite.
+
+    NCBI ejecuta las búsquedas remotas con menor prioridad que las de su sitio web y pueden
+    tardar horas, así que por defecto no se corta ninguna ejecución.
+    """
+    limite = os.environ.get("LOCALBLAST_LIMITE_SEGUNDOS", "").strip()
+    return float(limite) if limite else None
 
 
 def crear_repositorio() -> RepositorioHistorial:

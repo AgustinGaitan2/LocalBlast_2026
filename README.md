@@ -188,7 +188,7 @@ El Backend se configura con variables de entorno, todas opcionales:
 |---|---|---|
 | `LOCALBLAST_BLAST` | `simulado` (por defecto) · `real` | BLAST+ simulado o el instalado en la máquina |
 | `LOCALBLAST_BLAST_DIR` | carpeta | Dónde están `blastp`, `blastn`, etc., si no están en el `PATH` |
-| `LOCALBLAST_LIMITE_SEGUNDOS` | número (por defecto 1800) | Tiempo máximo de una ejecución de BLAST+ |
+| `LOCALBLAST_LIMITE_SEGUNDOS` | segundos (por defecto, sin límite) | Tiempo máximo de una ejecución de BLAST+; si se supera, se corta y se muestra un error. Sin la variable, LocalBlast espera lo que tarde BLAST+ |
 | `LOCALBLAST_SIMULADO_DEMORA` | segundos (por defecto 3) | Cuánto tarda el simulado, para ver el indicador de progreso |
 | `LOCALBLAST_SIMULADO_CAMPO_NUEVO` | `1` | El simulado agrega un campo desconocido a la salida (escenario `EC-02`; la advertencia aparece en la consola) |
 | `LOCALBLAST_PERSISTENCIA` | `sqlite` (por defecto) · `memoria` | Historial en SQLite o en memoria; el controlador no cambia |
@@ -284,7 +284,8 @@ Abrir `http://localhost:8000/?ejemplo=mi-prueba-ncbi` (o la clave que se haya us
 Qué esperar:
 
 - **Modo local:** con bases chicas el resultado aparece en segundos.
-- **Modo remoto:** NCBI encola las búsquedas, así que puede tardar de uno a varios minutos. Mientras tanto se ve el indicador de progreso y se puede navegar. El límite es de 30 minutos; se cambia con `LOCALBLAST_LIMITE_SEGUNDOS`.
+- **Modo remoto:** puede tardar desde unos minutos hasta **varias horas**, y eso no depende de LocalBlast sino de NCBI. Las búsquedas que BLAST+ envía con `-remote` (lo mismo que las que llegan por la API de NCBI) se consideran búsquedas por lotes, y NCBI las ejecuta con menor prioridad que las que se lanzan desde su sitio web; las que se lanzan fuera del horario pico pueden andar mejor ([preguntas frecuentes de NCBI BLAST](https://blast.ncbi.nlm.nih.gov/doc/blast-help/FAQ.html)). NCBI también limita el uso por dirección IP. Además, la demora puede venir de cambios del propio NCBI: en [un hilo reciente de r/bioinformatics](https://www.reddit.com/r/bioinformatics/comments/1xbpfsd/ncbi_blast_api/), varios usuarios reportaron búsquedas por la API que quedaban en `status=searching` mientras la web funcionaba normal, y el soporte de NCBI BLAST respondió que un cambio reciente de sus desarrolladores podía explicar esos tiempos de espera largos. En nuestras pruebas, una búsqueda remota tardó unas 7 horas. Por eso LocalBlast **no corta la ejecución**: espera lo que haga falta, con el indicador de progreso a la vista y la posibilidad de navegar. Si se quiere un tope, se fija con `LOCALBLAST_LIMITE_SEGUNDOS`.
+- **Esperas largas y navegador:** Firefox, por defecto, deja de esperar una respuesta a los 5 minutos (`network.http.response.timeout` = 300) y muestra un error de conexión, aunque la búsqueda siga corriendo en el servidor. En ese caso la búsqueda no se pierde: cuando BLAST+ termina, queda guardada en el historial igual. Para ver la tabla al terminar, usar Chrome o Chromium, subir ese valor en `about:config` de Firefox, o llamar a la API con `curl` (ver abajo), que no tiene límite de espera.
 - **Si algo falla** (secuencia mal formada, parámetro que no corresponde a la variante, base inexistente, NCBI no responde): se muestra el mensaje literal de BLAST+, no aparece ninguna tabla y no se guarda nada.
 - **Si sale bien:** la búsqueda queda en el historial, en `datos/historial.sqlite3`.
 

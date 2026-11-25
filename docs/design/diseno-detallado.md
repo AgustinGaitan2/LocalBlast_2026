@@ -879,6 +879,7 @@ Estas decisiones no estaban en los diagramas. Se revisan en la validación del m
 | I10 | Las coordenadas se orientan según el marco de lectura (`Hsp_query-frame`, `Hsp_hit-frame`) | El XML de BLAST+ informa ascendentes las coordenadas de una query leída en un marco negativo (`blastx`), y la hebra va en un campo aparte. Se detectó comparando con la salida de texto de BLAST+ |
 | I11 | `ConexionBD` agrega las columnas nuevas a un historial creado con la versión anterior (`ALTER TABLE`) | Quien ya tenía un historial puede seguir usándolo sin borrarlo; las búsquedas viejas quedan sin el detalle base a base |
 | I12 | Qué filas de la tabla están desplegadas es estado de la Vista, no de un Modelo | Es presentación pura: no cambia la búsqueda ni sus resultados, y no se guarda |
+| I13 | BLAST+ no tiene límite de tiempo por defecto; el límite es opcional (`LOCALBLAST_LIMITE_SEGUNDOS`) | NCBI ejecuta las búsquedas remotas con menor prioridad que las de su sitio web y pueden tardar horas: un límite fijo cortaría búsquedas que iban a terminar bien. La rama del límite se mantiene, y CP-23 la prueba, para quien quiera fijarlo |
 
 ---
 
